@@ -53,6 +53,9 @@ dependencies {
     implementation(libs.androidx.ink.brush.compose)
     implementation(libs.androidx.ink.rendering)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    // Ktor's WebSocket client, from the same Ktor catalog the server uses.
+    implementation(ktorLibs.client.okhttp)
+    implementation(ktorLibs.client.websockets)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
