@@ -31,9 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,8 +46,6 @@ import androidx.compose.ui.unit.dp
 import com.example.inkorporate_it.ui.component.GuessChatBubble
 import com.example.inkorporate_it.ui.component.PlayerEntry
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -62,8 +58,7 @@ fun GuessingScreen(
     state: GameUiState,
     onSendMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
-    /* STUB: placeholder -- remove once connected*/
-    onStubPhase: (phase: GamePhase, isMyTurnToDraw: Boolean) -> Unit
+    onStubPhase: (phase: GamePhase, isMyTurnToDraw: Boolean) -> Unit,
 ) {
     // Scoped strictly to GuessingScreen: applies ADJUST_NOTHING on entry
     // and restores the original softInputMode in onDispose when leaving this screen.
@@ -80,30 +75,10 @@ fun GuessingScreen(
     }
 
     var draftGuess by remember { mutableStateOf("") }
-    // STUB: local guess history so emulator testing shows your bubble without a server
-    var localStubChat by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
-
-    // STUB: local 80s (1:20) countdown fallback for emulator testing until backend drives state.secondsLeft
-    val initialSeconds = if (state.secondsLeft > 0) state.secondsLeft else 80
-    var stubSecondsLeft by remember(initialSeconds) { mutableIntStateOf(initialSeconds) }
-    LaunchedEffect(state.phase, initialSeconds) {
-        if (state.phase != GamePhase.Drawing) return@LaunchedEffect
-        while (stubSecondsLeft > 0) {
-            delay(1_000L.milliseconds)
-            stubSecondsLeft -= 1
-        }
-        onStubPhase(GamePhase.RoundOver, false)
-    }
 
     val submitGuess = {
         val trimmed = draftGuess.trim()
         if (trimmed.isNotEmpty()) {
-            // Find the active guesser in state.players so the bubble attaches to your inkblob
-            val me = state.players.firstOrNull { !it.isDrawing && !it.hasGuessed }
-                ?: state.players.firstOrNull()
-            if (me != null) {
-                localStubChat = localStubChat + ChatMessage(sender = me.name, text = trimmed)
-            }
             onSendMessage(trimmed)
             draftGuess = ""
         }
@@ -120,9 +95,17 @@ fun GuessingScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Players list positioned below the info bar with a theme-adaptive border
-            GuessingPlayersCard(players = state.players, chat = state.chat + localStubChat)
+            GuessingPlayersCard(players = state.players, chat = state.chat)
 
             // TODO: Insert teammate's live DrawingCanvas here once merged
+            GamePlaceholderScreen(
+                title = "Guessing",
+                note = "Your turn to Guess. No canvas yet",
+                modifier = modifier,
+                options = listOf(
+                    PlaceholderOption("End the round") { onStubPhase(GamePhase.RoundOver, false) },
+                ),
+            )
         }
 
         // Guess input bar overlays at the bottom and floats right above the device's keyboard
@@ -215,8 +198,10 @@ private fun GuessingPlayersCard(
                             // (no guess yet, or a correct guess we don't reveal here).
                             Spacer(modifier = Modifier.height(34.dp))
                         }
-                        // Hide the HOST badge once inside the active game screen
-                        PlayerEntry(player = player.copy(isHost = false))
+                        // TODO: Update AvatarBlob
+                        // TODO: add parameter for showAsGuessed = green BORDER of blob
+                        // TODO: add parameter for showHostIcon that displays an icon as host.
+                        PlayerEntry(player)
                     }
                 }
             }

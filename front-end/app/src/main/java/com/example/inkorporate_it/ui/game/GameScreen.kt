@@ -197,7 +197,6 @@ private fun TopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             LeaveButton(onClick = onLeave)
@@ -217,7 +216,10 @@ private fun TopBar(
 
                 GamePhase.Drawing ->
                     if (state.isMyTurnToDraw) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
                             Text(
                                 text = "YOUR WORD",
                                 textAlign = TextAlign.Center,
@@ -228,7 +230,6 @@ private fun TopBar(
                             Text(
                                 text = state.wordHint.uppercase(),
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
