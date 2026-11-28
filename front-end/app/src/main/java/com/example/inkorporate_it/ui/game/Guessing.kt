@@ -45,7 +45,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.inkorporate_it.ui.component.GameInfoBar
 import com.example.inkorporate_it.ui.component.GuessChatBubble
 import com.example.inkorporate_it.ui.component.PlayerEntry
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
@@ -120,15 +119,6 @@ fun GuessingScreen(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Shared game status bar (rounds, word dashes, and 80s timer) below Sophia's TopBar
-            GameInfoBar(
-                round = if (state.round > 0) state.round else 1,
-                totalRounds = if (state.totalRounds > 0) state.totalRounds else 3,
-                wordText = state.wordHint.ifBlank { "_ _ _ _ _" },
-                secondsLeft = stubSecondsLeft,
-                isDrawing = false,
-            )
-
             // Players list positioned below the info bar with a theme-adaptive border
             GuessingPlayersCard(players = state.players, chat = state.chat + localStubChat)
 
