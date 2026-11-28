@@ -31,7 +31,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,9 +45,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.inkorporate_it.ui.component.GameInfoBar
 import com.example.inkorporate_it.ui.component.GuessChatBubble
 import com.example.inkorporate_it.ui.component.PlayerEntry
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -79,6 +84,18 @@ fun GuessingScreen(
     // STUB: local guess history so emulator testing shows your bubble without a server
     var localStubChat by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
 
+    // STUB: local 80s (1:20) countdown fallback for emulator testing until backend drives state.secondsLeft
+    val initialSeconds = if (state.secondsLeft > 0) state.secondsLeft else 80
+    var stubSecondsLeft by remember(initialSeconds) { mutableIntStateOf(initialSeconds) }
+    LaunchedEffect(state.phase, initialSeconds) {
+        if (state.phase != GamePhase.Drawing) return@LaunchedEffect
+        while (stubSecondsLeft > 0) {
+            delay(1_000L.milliseconds)
+            stubSecondsLeft -= 1
+        }
+        onStubPhase(GamePhase.RoundOver, false)
+    }
+
     val submitGuess = {
         val trimmed = draftGuess.trim()
         if (trimmed.isNotEmpty()) {
@@ -101,22 +118,21 @@ fun GuessingScreen(
         // Main content stays fixed at the top and is not pushed around by the keyboard
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Players list positioned at the top with a theme-adaptive border and no yellow background
+            // Shared game status bar (rounds, word dashes, and 80s timer) below Sophia's TopBar
+            GameInfoBar(
+                round = if (state.round > 0) state.round else 1,
+                totalRounds = if (state.totalRounds > 0) state.totalRounds else 3,
+                wordText = state.wordHint.ifBlank { "_ _ _ _ _" },
+                secondsLeft = stubSecondsLeft,
+                isDrawing = false,
+            )
+
+            // Players list positioned below the info bar with a theme-adaptive border
             GuessingPlayersCard(players = state.players, chat = state.chat + localStubChat)
 
-            // STUB: placeholder -- remove once the rest is built
-            /*GamePlaceholderScreen(
-                title = "Guessing",
-                note = "Someone else is drawing.",
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(bottom = 72.dp),
-                options = listOf(
-                    PlaceholderOption("End the round") { onStubPhase(GamePhase.RoundOver, false) },
-                ),
-            )*/
+            // TODO: Insert teammate's live DrawingCanvas here once merged
         }
 
         // Guess input bar overlays at the bottom and floats right above the device's keyboard
@@ -225,7 +241,7 @@ fun GuessingScreenPreview() {
     InkorporateitTheme(dynamicColor = false) {
         Surface(color = MaterialTheme.colorScheme.background) {
             GuessingScreen(
-                state = previewGuesserState,
+                state = previewGuesserState.copy(secondsLeft = 80, totalRounds = 3),
                 onSendMessage = {},
                 onStubPhase = { _, _ -> },
             )
