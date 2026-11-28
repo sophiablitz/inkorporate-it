@@ -3,6 +3,7 @@ package com.example.inkorporate_it.ui.game
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -135,18 +136,8 @@ fun GameScreen(
         // End of game has its own title and uses the whole height, so it skips the top bar.
         if (state.phase != GamePhase.GameOver) {
             TopBar(
-                title = when (state.phase) {
-                    GamePhase.Waiting -> "Lobby"
-                    GamePhase.Drawing -> state.wordHint
-                    GamePhase.RoundOver -> "Round Results"
-                    GamePhase.GameOver -> "Results"
-                },
+                state = state,
                 onLeave = onLeave,
-                // Only Drawing / Guessing has a round in progress and a clock running.
-                // The other phases leave these null, so the top bar shows the brand instead.
-                round = state.round.takeIf { state.phase == GamePhase.Drawing },
-                totalRounds = state.totalRounds.takeIf { state.phase == GamePhase.Drawing },
-                secondsLeft = state.secondsLeft.takeIf { state.phase == GamePhase.Drawing },
             )
         }
 
@@ -189,41 +180,103 @@ fun GameScreen(
  */
 @Composable
 private fun TopBar(
-    title: String,
+    state: GameUiState,
     onLeave: () -> Unit,
-    round: Int? = null,
-    totalRounds: Int? = null,
-    secondsLeft: Int? = null,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier
+    Surface(
+        modifier = modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 16.dp)
+            .padding(top = 16.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.5.dp, if (isSystemInDarkTheme()) Color.White else Color.Black),
     ) {
-        LeaveButton(onClick = onLeave)
-        Spacer(Modifier.width(12.dp))
-        // weight(1f): the title takes the space in the middle and cuts off with "…"
-        // instead of pushing the right side off the screen.
-        Text(
-            text = title,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.width(12.dp))
-        if (round != null && totalRounds != null && secondsLeft != null) {
-            RoundAndTimer(round, totalRounds, secondsLeft)
-        } else {
-            Text(
-                text = "Inkorporate.it",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF451FCF),
-            )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            LeaveButton(onClick = onLeave)
+            Spacer(Modifier.width(12.dp))
+            // weight(1f): the title takes the space in the middle and cuts off with "…"
+            // instead of pushing the right side off the screen.
+            when (state.phase) {
+                GamePhase.Waiting -> Text(
+                    text = "Lobby",
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                GamePhase.Drawing ->
+                    if (state.isMyTurnToDraw) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = "YOUR WORD",
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                            )
+                            Text(
+                                text = state.wordHint.uppercase(),
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = state.wordHint.uppercase(),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 2.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+
+                GamePhase.RoundOver -> Text(
+                    text = state.wordHint.uppercase(),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 2.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+
+                GamePhase.GameOver -> Text(text = "", modifier = Modifier.weight(1f))
+            }
+
+            Spacer(Modifier.width(12.dp))
+            if (state.phase == GamePhase.Drawing || state.phase == GamePhase.RoundOver) {
+                RoundAndTimer(state.round, state.totalRounds, state.secondsLeft)
+            } else {
+                Text(
+                    text = "Inkorporate.it",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF451FCF),
+                )
+            }
         }
     }
 }
@@ -234,10 +287,11 @@ private fun RoundAndTimer(round: Int, totalRounds: Int, secondsLeft: Int) {
     Column(horizontalAlignment = Alignment.End) {
         Timer(secondsLeft)
         Text(
-            text = "Round $round of $totalRounds",
+            text = "Round $round/$totalRounds",
             modifier = Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
 }
