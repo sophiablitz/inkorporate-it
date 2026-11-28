@@ -4,9 +4,8 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 
-// Section 1 (Rooms and connections). This file will hold RoomRegistry,
-// PlayerConnection and GameRoom. For now (#77) it's only the registry and a
-// bare GameRoom that #78 fills in.
+// Section 1 
+// After my changes post code review, this file holds RoomRegistry, PlayerConnection and GameRoom.
 
 // TODO: use ROOM_CODE_LENGTH from shared/ once the protocol is in the server build.
 private const val CODE_LENGTH = 6
@@ -16,6 +15,10 @@ private const val MAX_PLAYERS = 8
 
 // TODO: use MAX_NAME_LENGTH from shared/ once the protocol has it.
 private const val MAX_NAME_LENGTH = 16 //This is just a constant that defined the max name length of all players. Private, so that its untouchable
+
+// How many codes create() tries before giving up, so it can never loop forever
+// if the codes somehow run out. With a million codes it never gets close.
+private const val MAX_CREATE_ATTEMPTS = 100
 
 /**
  * One phone that has joined a room. The server picks [id]; two players can
@@ -108,16 +111,6 @@ class GameRoom(
 }
 
 /**
- * A random room code: exactly [CODE_LENGTH] digits, leading zeros allowed
- * ("004213" is valid). It's a String, not an Int, so the zeros survive.
- *
- * Only makes a code. Making sure nobody else already has it is
- * [RoomRegistry.create]'s job.
- */
-fun randomRoomCode(random: Random = Random.Default): String =
-    buildString { repeat(CODE_LENGTH) { append(random.nextInt(10)) } }
-
-/**
  * A new id for a player who creates or joins a room (#79, #80). The server
  * picks it, never the phone, so nobody can pretend to be someone else.
  *
@@ -148,11 +141,13 @@ fun cleanName(name: String): String? = //This is a function that basically mods 
  * Every live room on the server, by code. There is one registry for the whole
  * server, and every phone's connection uses it at the same time, so it has to
  * be safe when two phones create or leave rooms at the same moment.
- *
- * [newCode] is where codes come from. It defaults to [randomRoomCode]. Tests
- * pass their own list of codes to force a collision.
  */
-class RoomRegistry(private val newCode: () -> String = { randomRoomCode() }) {
+class RoomRegistry {
+    companion object {
+        /** A random room code: exactly CODE_LENGTH digits, leading zeros allowed. */
+        fun randomRoomCode(random: Random = Random.Default): String =
+            buildString { repeat(CODE_LENGTH) { append(random.nextInt(10)) } }
+    }
     private val rooms = ConcurrentHashMap<String, GameRoom>()
 
     val size: Int get() = rooms.size
@@ -167,10 +162,11 @@ class RoomRegistry(private val newCode: () -> String = { randomRoomCode() }) {
      * wasn't, in which case we try another code.
      */
     fun create(host: PlayerConnection): GameRoom {
-        while (true) {
-            val room = GameRoom(newCode(), host, onClosed = { remove(it) })
+        repeat(MAX_CREATE_ATTEMPTS) {
+            val room = GameRoom(randomRoomCode(), host, onClosed = { remove(it) })
             if (rooms.putIfAbsent(room.code, room) == null) return room
         }
+        error("No free room code after $MAX_CREATE_ATTEMPTS tries")
     }
 
     /** The room with this code, or null if there isn't one (join_room sends ROOM_NOT_FOUND). */
