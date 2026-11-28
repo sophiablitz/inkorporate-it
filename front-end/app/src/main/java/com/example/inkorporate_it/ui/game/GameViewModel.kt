@@ -83,7 +83,7 @@ class GameViewModel(
     /** The host tapped Start in the lobby. TODO: ask the server to start the game. */
     fun onStartGame() {
         // STUB: start round 1 with this phone drawing. The server will decide who draws.
-        _uiState.update { it.copy(round = 1, totalRounds = 3) }
+        _uiState.update { it.copy(round = 1, totalRounds = 3, wordHint = "Tree") }
         stubSetPhase(GamePhase.Drawing, isMyTurnToDraw = true)
     }
 

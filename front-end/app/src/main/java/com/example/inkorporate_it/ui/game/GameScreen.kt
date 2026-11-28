@@ -1,9 +1,16 @@
 package com.example.inkorporate_it.ui.game
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -14,15 +21,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.inkorporate_it.model.Avatar
@@ -128,7 +133,22 @@ fun GameScreen(
 ) {
     Column {
         // End of game has its own title and uses the whole height, so it skips the top bar.
-        if (state.phase != GamePhase.GameOver) TopBar(onLeave)
+        if (state.phase != GamePhase.GameOver) {
+            TopBar(
+                title = when (state.phase) {
+                    GamePhase.Waiting -> "Lobby"
+                    GamePhase.Drawing -> state.wordHint
+                    GamePhase.RoundOver -> "Round Results"
+                    GamePhase.GameOver -> "Results"
+                },
+                onLeave = onLeave,
+                // Only Drawing / Guessing has a round in progress and a clock running.
+                // The other phases leave these null, so the top bar shows the brand instead.
+                round = state.round.takeIf { state.phase == GamePhase.Drawing },
+                totalRounds = state.totalRounds.takeIf { state.phase == GamePhase.Drawing },
+                secondsLeft = state.secondsLeft.takeIf { state.phase == GamePhase.Drawing },
+            )
+        }
 
         when (state.phase) {
             GamePhase.Waiting -> LobbyScreen(
@@ -162,9 +182,19 @@ fun GameScreen(
  * Not used yet: move them into those screens' files when they're built.
  */
 
+/**
+ * The Leave button, the title, and on the right either the round and timer or the brand.
+ * - round, totalRounds, secondsLeft: when all three are given, the right side shows
+ *   "Round 2 of 4" above the time left ("0:42"). If any is null, it shows "Inkorporate.it".
+ */
 @Composable
-private fun TopBar(onLeave: () -> Unit) {
-    // Top bar: Leave button
+private fun TopBar(
+    title: String,
+    onLeave: () -> Unit,
+    round: Int? = null,
+    totalRounds: Int? = null,
+    secondsLeft: Int? = null,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -173,19 +203,94 @@ private fun TopBar(onLeave: () -> Unit) {
     ) {
         LeaveButton(onClick = onLeave)
         Spacer(Modifier.width(12.dp))
+        // weight(1f): the title takes the space in the middle and cuts off with "…"
+        // instead of pushing the right side off the screen.
         Text(
-            text = "Lobby",
+            text = title,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
+        if (round != null && totalRounds != null && secondsLeft != null) {
+            RoundAndTimer(round, totalRounds, secondsLeft)
+        } else {
+            Text(
+                text = "Inkorporate.it",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF451FCF),
+            )
+        }
+    }
+}
+
+/** "Round 2 of 4" above the time left, right-aligned. */
+@Composable
+private fun RoundAndTimer(round: Int, totalRounds: Int, secondsLeft: Int) {
+    Column(horizontalAlignment = Alignment.End) {
+        Timer(secondsLeft)
         Text(
-            text = "Inkorporate.it",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF451FCF),
+            text = "Round $round of $totalRounds",
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/**
+ * Displays the remaining round time (e.g. "0:45").
+ * Turns red when 10 seconds or less remain.
+ */
+@Composable
+private fun Timer(
+    secondsLeft: Int,
+    modifier: Modifier = Modifier,
+) {
+    val safeSeconds = secondsLeft.coerceAtLeast(0)
+    val minutes = safeSeconds / 60
+    val seconds = safeSeconds % 60
+    val formattedTime = "%d:%02d".format(minutes, seconds)
+
+    val isLowTime = safeSeconds in 1..10
+    val textColor = if (isLowTime) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(
+            width = 1.5.dp,
+            color = if (isLowTime) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = formattedTime,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = textColor,
+            )
+        }
+    }
+}
+
+/** 42 -> "0:42", 75 -> "1:15". Never shows a negative time. */
+internal fun formatSeconds(seconds: Int): String {
+    val safe = seconds.coerceAtLeast(0)
+    return "${safe / 60}:${(safe % 60).toString().padStart(2, '0')}"
 }
 
 // --- Previews (dynamicColor = false shows the team's colors, not wallpaper colors) ---
@@ -224,6 +329,18 @@ fun GameScreenLobbyPreview() {
 @Composable
 fun GameScreenGuessingPreview() {
     GameScreenPreview(previewGuesserState)
+}
+
+@Preview(showBackground = true, name = "Drawing")
+@Composable
+fun GameScreenDrawingPreview() {
+    GameScreenPreview(
+        previewGuesserState.copy(
+            phase = GamePhase.Drawing,
+            isMyTurnToDraw = true,
+            wordHint = "TREE"
+        )
+    )
 }
 
 @Preview(showBackground = true, name = "Game, end of round")
