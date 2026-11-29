@@ -92,12 +92,11 @@ fun GuessingScreen(
             .padding(16.dp),
     ) {
         // Main content stays fixed at the top and is not pushed around by the keyboard
-        // (Sophia's TopBar in GameScreen displays the Leave button, word dashes, timer, and round)
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Players list positioned below GameScreen's TopBar with a theme-adaptive border
+            // Players list positioned below the info bar with a theme-adaptive border
             GuessingPlayersCard(players = state.players, chat = state.chat)
 
             // TODO: Insert teammate's live DrawingCanvas here once merged
@@ -177,40 +176,46 @@ private fun GuessingPlayersCard(
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.5.dp, borderColor),
     ) {
-        LazyRow(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        MaterialTheme(
+            colorScheme = MaterialTheme.colorScheme.copy(
+                onBackground = contentColor,
+                onSurface = contentColor,
+            )
         ) {
-            items(players) { player ->
-                Column(
-                    modifier = Modifier.width(72.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    val message = latestBySender[player.name]
-                    if (message != null && !player.hasGuessed) {
-                        GuessChatBubble(text = message)
-                    } else {
-                        // Keep avatars aligned when there's no visible bubble
-                        // (no guess yet, or a correct guess we don't reveal here).
-                        Spacer(modifier = Modifier.height(34.dp))
+            LazyRow(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(players) { player ->
+                    Column(
+                        modifier = Modifier.width(72.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        val message = latestBySender[player.name]
+                        if (message != null && !player.hasGuessed) {
+                            GuessChatBubble(text = message)
+                        } else {
+                            // Keep avatars aligned when there's no visible bubble
+                            // (no guess yet, or a correct guess we don't reveal here).
+                            Spacer(modifier = Modifier.height(34.dp))
+                        }
+                        // TODO: Update AvatarBlob
+                        // TODO: add parameter for showAsGuessed = green BORDER of blob
+                        AvatarBlob(
+                            avatar = player.avatar,
+                            size = 44.dp,
+                            showHostIcon = player.isHost,
+                        )
+                        Text(
+                            text = player.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = contentColor,
+                        )
                     }
-
-                    AvatarBlob(
-                        avatar = player.avatar,
-                        size = 44.dp,
-                        showAsGuessed = player.hasGuessed,
-                        showHostIcon = player.isHost,
-                    )
-
-                    Text(
-                        text = player.name,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = contentColor,
-                    )
                 }
             }
         }
