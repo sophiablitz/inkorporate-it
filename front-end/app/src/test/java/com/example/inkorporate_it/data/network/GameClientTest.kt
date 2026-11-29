@@ -2,6 +2,7 @@ package com.example.inkorporate_it.data.network
 
 import it.inkorporate.protocol.Avatar
 import it.inkorporate.protocol.ClientMessage
+import it.inkorporate.protocol.MAX_POINTS_PER_PART
 import it.inkorporate.protocol.Player
 import it.inkorporate.protocol.Point
 import it.inkorporate.protocol.Room
@@ -11,7 +12,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -64,6 +68,44 @@ class GameClientTest {
         assertEquals(listOf(1, 2), client.state.value.strokes.map { it.strokeId })
         val sent = socket.sent.filterIsInstance<ClientMessage.Stroke>().map { it.part.strokeId }
         assertEquals(listOf(1, 2), sent)
+    }
+
+    @Test
+    fun aLongStrokeIsSentInPartsTheServerAccepts() = runBlocking {
+        val points = List(MAX_POINTS_PER_PART * 2 + 50) { Point(it / 1_000f, 0.5f) }
+        client.sendStroke(points, "#000000", 8f)
+
+        val parts = socket.sent.filterIsInstance<ClientMessage.Stroke>().map { it.part }
+        assertEquals(listOf(MAX_POINTS_PER_PART, MAX_POINTS_PER_PART, 50), parts.map { it.points.size })
+        assertEquals(listOf(1, 1, 1), parts.map { it.strokeId })             // one stroke
+        assertEquals(listOf(false, false, true), parts.map { it.done })      // only the last part ends it
+        assertEquals(points, parts.flatMap { it.points })                    // nothing lost or reordered
+        assertEquals(points, client.state.value.strokes.single().points)     // and one stroke on this phone
+    }
+
+    @Test
+    fun anUndoWaitsForEveryPartOfTheStrokeBeforeIt() = runBlocking {
+        // Each send pauses first, like a real network, so the undo gets a chance to cut in.
+        val slowSocket = object : GameSocket by socket {
+            override suspend fun send(message: ClientMessage): Boolean {
+                yield()
+                return socket.send(message)
+            }
+        }
+        val slowClient = GameClient(slowSocket, scope)
+        val stroke = launch { slowClient.sendStroke(List(MAX_POINTS_PER_PART * 2) { Point(0.5f, 0.5f) }, "#000000", 8f) }
+        val undo = launch { slowClient.undo() }
+        joinAll(stroke, undo)
+
+        assertEquals(3, socket.sent.size) // two parts, then the undo
+        assertEquals(ClientMessage.Undo, socket.sent.last())
+    }
+
+    @Test
+    fun aStrokeWithNoPointsIsNotSent() = runBlocking {
+        client.sendStroke(emptyList(), "#000000", 8f)
+        assertTrue(socket.sent.isEmpty())
+        assertTrue(client.state.value.strokes.isEmpty())
     }
 
     @Test
