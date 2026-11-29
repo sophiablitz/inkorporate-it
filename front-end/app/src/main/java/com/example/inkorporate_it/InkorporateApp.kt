@@ -12,8 +12,8 @@ import com.example.inkorporate_it.data.network.StubServerSocket
  *
  * It holds the long-lived pieces the whole app shares. Rotation and screen changes
  * recreate MainActivity but never this, so the connection survives them.
- * The game's menu, GameClient, is made by each GameViewModel, because it holds one
- * game's state.
+ * GameClient (the game's menu) isn't here: it holds one game's state, so each
+ * GameViewModel should make its own from this socket.
  */
 class InkorporateApp : Application() {
 

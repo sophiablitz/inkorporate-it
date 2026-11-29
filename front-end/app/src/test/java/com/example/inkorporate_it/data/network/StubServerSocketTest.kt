@@ -102,6 +102,44 @@ class StubServerSocketTest {
     }
 
     @Test
+    fun afterYouGuessYourChatIsIgnoredSoTheWordCantLeak() = runBlocking {
+        // Slow enough (1 stub "second" = 200 ms) that the turn is still going after your guess.
+        val slow = StubServerSocket(scope, millisPerSecond = 200)
+        val slowClient = GameClient(slow, scope)
+        slowClient.joinRoom("012345", "Jerry", Avatar()) // "Stub player 1" draws first
+        slowClient.startGame()
+        slowClient.sendChat("barn") // a lucky guess while the drawer gets ready: dropped, not shown
+        assertTrue(slowClient.state.value.chat.none { it.text == "barn" })
+        withTimeout(2_000) { while (slowClient.state.value.phase != RoomPhase.DRAWING) delay(2) }
+
+        slowClient.sendChat("barn")
+        slowClient.sendChat("it's a barn")
+
+        val session = slowClient.state.value
+        assertEquals(RoomPhase.DRAWING, session.phase)
+        assertTrue(session.myPlayerId in session.room!!.guessedIds)
+        assertTrue(session.chat.none { it.playerId == session.myPlayerId })
+    }
+
+    @Test
+    fun whenABotHostsItStartsTheGameItself() = runBlocking {
+        client.joinRoom("012345", "Jerry", Avatar()) // guests have no Start button
+        awaitPhase(RoomPhase.GETTING_READY)
+        assertEquals("bot", client.state.value.room!!.drawerId)
+
+        client.returnToLobby() // and it starts the next game too
+        assertEquals(RoomPhase.LOBBY, client.state.value.phase)
+        awaitPhase(RoomPhase.GETTING_READY)
+    }
+
+    @Test
+    fun whenYouHostTheGameWaitsForYou() = runBlocking {
+        client.createRoom("Jorge", Avatar())
+        delay(StubServerSocket.BOT_HOST_START_SECONDS * 10L * 3) // three times as long as a bot host waits
+        assertEquals(RoomPhase.LOBBY, client.state.value.phase)
+    }
+
+    @Test
     fun theGameEndsAfterEveryoneDrawsEveryRound() = runBlocking {
         client.createRoom("Jorge", Avatar())
         client.startGame()

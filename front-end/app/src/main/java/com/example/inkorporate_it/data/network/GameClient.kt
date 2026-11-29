@@ -2,6 +2,7 @@ package com.example.inkorporate_it.data.network
 
 import it.inkorporate.protocol.Avatar
 import it.inkorporate.protocol.ClientMessage
+import it.inkorporate.protocol.MAX_POINTS_PER_PART
 import it.inkorporate.protocol.Point
 import it.inkorporate.protocol.StrokePart
 import kotlinx.coroutines.CoroutineScope
@@ -12,6 +13,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -41,6 +44,13 @@ class GameClient(
 ) {
 
     private val _state = MutableStateFlow(GameSession())
+
+    /**
+     * Lets one drawing action (a stroke, undo or clear) finish sending before the next
+     * starts. Otherwise an undo could land between two parts of a long stroke: the server
+     * would remove the first part, then treat the second as a new stroke.
+     */
+    private val drawing = Mutex()
 
     /** Everything the server has told this phone about the current game. */
     val state: StateFlow<GameSession> = _state.asStateFlow()
@@ -97,24 +107,33 @@ class GameClient(
 
     /**
      * Drawer only: one finished stroke, with points as 0..1 fractions of the canvas.
-     * It shows on this phone right away, then goes to the server as one part.
-     * (The protocol also allows sending a stroke in parts while the finger moves.)
+     * It shows on this phone right away, then goes to the server.
+     *
+     * The server drops any part with more than MAX_POINTS_PER_PART points, so a long
+     * stroke goes out as several parts with the same strokeId. Only the last one is done.
      */
     suspend fun sendStroke(points: List<Point>, color: String, width: Float) {
-        val id = (_state.value.strokes.maxOfOrNull { it.strokeId } ?: 0) + 1
-        val part = StrokePart(id, points, color, width, done = true)
-        _state.update { it.withStroke(part) }
-        send(ClientMessage.Stroke(part))
+        if (points.isEmpty()) return
+        drawing.withLock {
+            val id = (_state.value.strokes.maxOfOrNull { it.strokeId } ?: 0) + 1
+            _state.update { it.withStroke(StrokePart(id, points, color, width, done = true)) }
+
+            val parts = points.chunked(MAX_POINTS_PER_PART)
+            for ((index, part) in parts.withIndex()) {
+                val done = index == parts.lastIndex
+                if (!send(ClientMessage.Stroke(StrokePart(id, part, color, width, done)))) return
+            }
+        }
     }
 
     /** Drawer only: remove the newest stroke, on this phone and everyone else's. */
-    suspend fun undo() {
+    suspend fun undo() = drawing.withLock {
         _state.update { it.copy(strokes = it.strokes.dropLast(1)) }
         send(ClientMessage.Undo)
     }
 
     /** Drawer only: clear the canvas for everyone, this phone included. */
-    suspend fun clearCanvas() {
+    suspend fun clearCanvas() = drawing.withLock {
         _state.update { it.copy(strokes = emptyList()) }
         send(ClientMessage.ClearCanvas)
     }

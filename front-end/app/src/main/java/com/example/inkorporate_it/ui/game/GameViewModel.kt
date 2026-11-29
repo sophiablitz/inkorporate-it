@@ -213,6 +213,7 @@ internal fun GameSession.toUiState(): GameUiState {
     val gettingReady = room.phase == RoomPhase.GETTING_READY
     val wordShown = when {
         word != null -> word                                  // the drawer
+        room.phase == RoomPhase.TURN_OVER && revealedWord != null -> revealedWord // everyone, on the results
         gettingReady -> "$drawerName is getting ready"        // guessers, before the timer starts
         else -> List(wordLength) { "_" }.joinToString(" ")    // guessers' blanks
     }

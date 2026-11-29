@@ -86,6 +86,7 @@ class GameViewModelTest {
 
         assertEquals(GamePhase.RoundOver, ui.phase)
         assertEquals("barn", ui.revealedWord)
+        assertEquals("barn", ui.wordHint) // what the top bar shows on the results
         assertEquals(listOf(151, 0), ui.players.map { it.pointsThisTurn })
     }
 

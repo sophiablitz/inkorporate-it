@@ -32,7 +32,8 @@ import kotlinx.coroutines.launch
  * about two minutes), and hurryTimer() cuts any wait short.
  *
  * The room always has you and two bots, "Stub player 1" and "Stub player 2":
- * - create_room: you host. join_room: "Stub player 1" hosts, with the code you typed.
+ * - create_room: you host. join_room: "Stub player 1" hosts, with the code you typed, and
+ *   starts the game after BOT_HOST_START_SECONDS (guests have no Start button).
  * - start_game: everyone draws once per round, in join order. The word is always STUB_WORD.
  *   Your turn: your_word, then Start (or SECONDS_TO_START). A bot's turn: it starts after
  *   a second and draws a little house.
@@ -46,8 +47,8 @@ import kotlinx.coroutines.launch
  * - time_left: once a second for every countdown (looking at the word, drawing, the
  *   results), so every screen can show how long is left.
  * - hurryTimer(): brings whatever is counting down (looking at the word, drawing, the
- *   results) to its last second. The placeholder screens' buttons use it
- *   (GameViewModel.stubSetPhase), and a real "skip" button could call it the same way.
+ *   results) to its last second. For trying screens out, so a placeholder button can
+ *   skip a wait. It isn't part of the protocol, and the real server has nothing like it.
  *
  * Not a real server: one room, no checks for who's allowed, no other phones. The real
  * game rules are in back-end/server's TurnManager.
@@ -113,10 +114,7 @@ class StubServerSocket(
                 greetInLobby()
             }
 
-            ClientMessage.StartGame -> room?.let {
-                room = it.copy(round = 1)
-                nextTurn() // the first turn's room_update tells the app the game started
-            }
+            ClientMessage.StartGame -> startGame()
             ClientMessage.StartDrawing -> if (room?.phase == RoomPhase.GETTING_READY && room?.drawerId == ME) beginDrawing()
             ClientMessage.NextTurn -> if (room?.phase == RoomPhase.TURN_OVER) nextTurn()
             is ClientMessage.Chat -> chat(message.text.trim())
@@ -184,10 +182,23 @@ class StubServerSocket(
             }
     }
 
+    private fun startGame() {
+        val current = room ?: return
+        room = current.copy(round = 1)
+        nextTurn() // the first turn's room_update tells the app the game started
+    }
+
+    /** Guests have no Start button, so when a bot hosts, it starts the game itself. */
+    private fun startIfABotHosts() {
+        if (room?.hostId != BOT) return
+        after(BOT_HOST_START_SECONDS) { if (room?.phase == RoomPhase.LOBBY) startGame() }
+    }
+
     /** The bots say hi in the lobby, a second apart. */
     private fun greetInLobby() {
         after(1) { botSays(BOT, "hi!", onlyIn = RoomPhase.LOBBY) }
         after(2) { botSays(GUESSER_PLAYER.playerId, "ready when you are", onlyIn = RoomPhase.LOBBY) }
+        startIfABotHosts()
     }
 
     /** A bot's chat message, as the server would relay it, if the room is still in [onlyIn]. */
@@ -198,11 +209,19 @@ class StubServerSocket(
     private fun chat(text: String) {
         val current = room ?: return
         if (text.isEmpty()) return
-        val guessing = current.phase == RoomPhase.DRAWING && current.drawerId != ME && ME !in current.guessedIds
+        val isWord = text.equals(STUB_WORD, ignoreCase = true)
+        // The real server's chat rules (TurnManager.onChat), so the word can't leak.
+        val ignored = when (current.phase) {
+            // The drawer knows the word, and a lucky early guess would show it to everyone.
+            RoomPhase.GETTING_READY -> current.drawerId == ME || isWord
+            // The drawer can't chat, and neither can someone who already guessed.
+            RoomPhase.DRAWING -> current.drawerId == ME || ME in current.guessedIds
+            else -> false
+        }
         when {
-            // A correct guess is never sent as chat, so the word can't leak.
-            guessing && text.equals(STUB_WORD, ignoreCase = true) -> correctGuess(ME)
-            current.phase == RoomPhase.DRAWING && current.drawerId == ME -> Unit // the drawer can't chat
+            ignored -> Unit
+            // A correct guess is never sent as chat.
+            current.phase == RoomPhase.DRAWING && isWord -> correctGuess(ME)
             else -> reply(ServerMessage.Chat(ME, text))
         }
     }
@@ -247,6 +266,7 @@ class StubServerSocket(
             phase = RoomPhase.LOBBY, round = 0, drawerId = null, guessedIds = emptyList(),
             players = current.players.map { it.copy(score = 0) },
         )))
+        startIfABotHosts()
     }
 
     /**
@@ -309,6 +329,10 @@ class StubServerSocket(
         const val TURN_SECONDS = 20
         const val RESULTS_SECONDS = 6
         private const val BOT_SECONDS_TO_START = 2
+
+        /** How long a bot host waits in the lobby before it starts the game. */
+        const val BOT_HOST_START_SECONDS = 4
+
         private const val BOT_GUESS_SECONDS = 3
 
         /** Each bot's wrong guesses, sent as plain chat before it gets the word. */
