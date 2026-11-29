@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /*
- * Every game message the phones and the server send each other.
+ * inkorporate.it message protocol v1: every game message the phones and the server
+ * send each other.
  *
  * Each message is one JSON object with a "type" field, whose value comes from
  * @SerialName. For example ClientMessage.Chat("barn") is {"type":"chat","text":"barn"}.
