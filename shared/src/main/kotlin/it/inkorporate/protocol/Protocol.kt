@@ -12,7 +12,7 @@ import kotlinx.serialization.json.Json
  * The objects the messages carry (Room, Player, StrokePart...) are in Models.kt.
  *
  * Built from protocol v0 (#11) and Sophia's draft on front-end/game-client.
- * Change it with the leads' sign-off.
+ * Change it only with the team's sign-off.
  *
  * Rules:
  *  - The server decides what is true (phase, who draws, scores, the timer, whether a
