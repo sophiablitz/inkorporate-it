@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -36,52 +37,59 @@ import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 import com.example.inkorporate_it.ui.theme.onSurfaceLight
 import com.example.inkorporate_it.ui.theme.surfaceContainerLowestLight
 
+private val GuessedGreen = Color(0xFF2E7D32)
+private val CrownGold = Color(0xFFFFD54F)
+
 /*
- * A player's ink blob. Shared: Home shows it big, and the Lobby can show it small.
+- A player's ink blob. Shared: Home shows it big, and the Lobby / Guessing screens show it small.
  *
- * The blob is drawn on a Canvas from the design's 200 x 200 drawing. Every number
- * below is in those design units; scale() stretches them to the real size, so the
- * blob looks the same at 220dp on Home and at 48dp in the Lobby.
- * The face is the same for everyone; only avatar.inkColor changes.
- * Hats and eye styles (hatId, eyesId) are still placeholders and aren't drawn.
- *
- * - size: how big the blob is (width and height)
- * - onEdit: if given, an "Edit" button appears at the bottom right.
- *   Leave it out (null) where editing isn't allowed, like the Lobby.
+- - size: how big the blob is (width and height)
+- - showAsGuessed: draws a green border around the blob when the player guesses the word
+- - showHostIcon: draws a gold crown icon at the top-left of the blob for the room host
+- - onEdit: if given, an "Edit" button appears at the bottom right.
  */
 @Composable
 fun AvatarBlob(
     avatar: Avatar,
     modifier: Modifier = Modifier,
     size: Dp = 200.dp,
-    onEdit: ((Avatar) -> Unit)? = null
+    showAsGuessed: Boolean = false,
+    showHostIcon: Boolean = false,
+    onEdit: ((Avatar) -> Unit)? = null,
 ) {
-    // Read theme colors here: the Canvas drawing code below can't call MaterialTheme.
-    val outline = MaterialTheme.colorScheme.onBackground
+    val defaultOutline = MaterialTheme.colorScheme.onBackground
+    val blobOutline = if (showAsGuessed) GuessedGreen else defaultOutline
 
-    // Box stacks its children on top of each other: the blob, then the Edit button.
     Box(modifier = modifier.size(size)) {
-        // semantics: a Canvas is silent to screen readers, so give it a label to read out.
-        Canvas(modifier = Modifier.fillMaxSize().semantics { contentDescription = "Player avatar" }) {
-            // How many pixels one design unit is. this.size is the Canvas size in pixels.
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics { contentDescription = "Player avatar" }
+        ) {
             val unit = this.size.width / DESIGN_SIZE
-            // Draw in design units from the top-left corner (pivot = Offset.Zero).
             scale(scale = unit, pivot = Offset.Zero) {
-                drawBlob(inkColor = avatar.inkColor, outline = outline)
+                drawBlob(
+                    inkColor = avatar.inkColor,
+                    outline = blobOutline,
+                    strokeWidth = if (showAsGuessed) 7f else 4f,
+                )
+                if (showHostIcon) {
+                    drawHostCrown(outline = defaultOutline)
+                }
             }
         }
         val context = LocalContext.current
-        // Only show the Edit button when someone passed an onEdit function.
         if (onEdit != null) {
-            // A small pill in the theme's secondaryContainer color (yellow in our theme).
             InkButton(
-                onClick = {Toast.makeText(
-                    context,
-                    "Edits not available yet!",
-                    Toast.LENGTH_SHORT
-                ).show()},
+                onClick = {
+                    Toast.makeText(
+                        context,
+                        "Edits not available yet!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = inkOnYellow(), // near-black on yellow, in light and dark mode
+                contentColor = inkOnYellow(),
                 shape = CircleShape,
                 shadow = 3.dp,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
@@ -89,7 +97,7 @@ fun AvatarBlob(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_edit),
-                    contentDescription = null, // the "Edit" text already says what it does
+                    contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
                 Text("Edit")
@@ -98,55 +106,61 @@ fun AvatarBlob(
     }
 }
 
-// The design is drawn in a 200 x 200 box.
 private const val DESIGN_SIZE = 200f
 
-// The blob's outline as SVG path text, parsed once into a Path that Canvas can draw.
-// M = move to, C = curve to, Z = close the shape.
 private val BlobPath: Path = PathParser()
     .parsePathString("M100 20 C150 10 190 50 185 100 C180 150 150 185 100 185 C50 185 15 150 18 100 C20 50 50 28 100 20Z")
     .toPath()
 
-// The smile. Q = a curve with one bend point (100, 146).
 private val MouthPath: Path = PathParser()
     .parsePathString("M78 128 Q100 146 122 128")
     .toPath()
 
-// The face uses the LIGHT theme's white and ink on purpose: eyes stay white with
-// dark pupils in dark mode too, like a drawing. (The theme's onBackground turns
-// light in dark mode, which would make light pupils on white eyes.)
+// 3-point gold crown positioned at the top-left of the 200x200 design box
+private val CrownPath: Path = PathParser()
+    .parsePathString("M16 52 L12 22 L32 36 L44 16 L56 36 L76 22 L72 52 Z")
+    .toPath()
+
 private val EyeWhite = surfaceContainerLowestLight
 private val FaceInk = onSurfaceLight
 
-/*
- * Draws the blob in design units (0 to 200). Called inside scale(), so
- * all positions and line widths grow and shrink with the blob's size.
- */
-private fun DrawScope.drawBlob(inkColor: Color, outline: Color) {
-    // 1. Shadow: the same shape, 7 units lower, filled with the outline color.
+private fun DrawScope.drawBlob(
+    inkColor: Color,
+    outline: Color,
+    strokeWidth: Float = 4f,
+) {
+    // 1. Shadow
     translate(top = 7f) {
         drawPath(BlobPath, color = outline)
     }
 
-    // 2. The blob: filled with the player's ink color, then a 4-unit outline on top.
+    // 2. Blob fill + border (green when guessed, theme outline otherwise)
     drawPath(BlobPath, color = inkColor)
-    drawPath(BlobPath, color = outline, style = Stroke(width = 4f))
+    drawPath(BlobPath, color = outline, style = Stroke(width = strokeWidth))
 
-    // 3. Eyes: white circles (radius 16) with a 3-unit outline.
+    // 3. Eyes
     for (eyeCenter in listOf(Offset(72f, 92f), Offset(128f, 92f))) {
         drawCircle(EyeWhite, radius = 16f, center = eyeCenter)
         drawCircle(FaceInk, radius = 16f, center = eyeCenter, style = Stroke(width = 3f))
     }
 
-    // 4. Pupils: dark circles (radius 7), a little right of and below each eye's center.
+    // 4. Pupils
     drawCircle(FaceInk, radius = 7f, center = Offset(76f, 95f))
     drawCircle(FaceInk, radius = 7f, center = Offset(132f, 95f))
 
-    // 5. Mouth: a 4-unit line with round ends, not filled in.
+    // 5. Mouth
     drawPath(MouthPath, color = FaceInk, style = Stroke(width = 4f, cap = StrokeCap.Round))
 }
 
-// dynamicColor = false so the preview shows the team's colors, not wallpaper colors.
+private fun DrawScope.drawHostCrown(outline: Color) {
+    drawPath(CrownPath, color = CrownGold)
+    drawPath(
+        CrownPath,
+        color = outline,
+        style = Stroke(width = 3.5f, join = StrokeJoin.Round),
+    )
+}
+
 @Preview(showBackground = true, name = "Light, with Edit")
 @Composable
 fun AvatarBlobPreview() {
@@ -167,11 +181,23 @@ fun AvatarBlobDarkPreview() {
     }
 }
 
-// Lobby size: the blob still looks right when it's small.
 @Preview(showBackground = true, name = "Small (Lobby), no Edit")
 @Composable
 fun AvatarBlobSmallPreview() {
     InkorporateitTheme(dynamicColor = false) {
         AvatarBlob(avatar = Avatar(), size = 48.dp)
+    }
+}
+
+@Preview(showBackground = true, name = "Small - Guessed & Host")
+@Composable
+fun AvatarBlobGuessedHostPreview() {
+    InkorporateitTheme(dynamicColor = false) {
+        AvatarBlob(
+            avatar = Avatar(),
+            size = 48.dp,
+            showAsGuessed = true,
+            showHostIcon = true,
+        )
     }
 }
