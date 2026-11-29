@@ -3,8 +3,8 @@ package it.inkorporate
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 
-// Section 1 
-// After my changes post code review, this file holds RoomRegistry, PlayerConnection and GameRoom.
+// Section 1 (Rooms and connections): RoomRegistry, PlayerConnection and
+// GameRoom. Still to come in GameRoom: state (#85), broadcast and sendTo.
 
 // TODO: use ROOM_CODE_LENGTH from shared/ once the protocol is in the server build.
 private const val CODE_LENGTH = 6
