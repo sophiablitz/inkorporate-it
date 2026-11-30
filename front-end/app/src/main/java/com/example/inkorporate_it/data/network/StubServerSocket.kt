@@ -37,8 +37,8 @@ import kotlinx.coroutines.launch
  * The room always has you and two bots, "Stub player 1" and "Stub player 2":
  * - create_room: you host. join_room: "Stub player 1" hosts, with the code you typed, and
  *   starts the game after BOT_HOST_START_SECONDS (guests have no Start button).
- *   Except MISSING_ROOM_CODE ("000000"): there's never a room with that code, so joining it
- *   answers with error room_not_found, for trying out how the app shows errors.
+ *   Except two codes, for trying out a failed join: MISSING_ROOM_CODE ("000000") answers
+ *   with error room_not_found, and FULL_ROOM_CODE ("999999") with error room_full.
  * - start_game: everyone draws once per round, in join order. The word is always STUB_WORD.
  *   Each turn begins with turn_start. On your turn it has the word, and the drawing starts
  *   with start_drawing or after SECONDS_TO_START. On a bot's turn it has blanks, and the bot
@@ -119,6 +119,10 @@ class StubServerSocket(
             is ClientMessage.JoinRoom -> {
                 if (message.code == MISSING_ROOM_CODE) {
                     reply(ServerMessage.ErrorMessage(ErrorCode.ROOM_NOT_FOUND, "No room has the code ${message.code}."))
+                    return
+                }
+                if (message.code == FULL_ROOM_CODE) {
+                    reply(ServerMessage.ErrorMessage(ErrorCode.ROOM_FULL, "Room ${message.code} is full."))
                     return
                 }
                 reply(ServerMessage.RoomJoined(ME, newRoom(message.code, BOT, BOT_PLAYER, Player(ME, message.name, message.avatar), GUESSER_PLAYER)))
@@ -337,8 +341,11 @@ class StubServerSocket(
     companion object {
         const val STUB_WORD = "barn"
 
-        /** Joining this code always fails with room_not_found, so the error toast can be tried. */
+        /** Joining this code always fails with room_not_found, so a failed join can be tried. */
         const val MISSING_ROOM_CODE = "000000"
+
+        /** Joining this code always fails with room_full, so a failed join can be tried. */
+        const val FULL_ROOM_CODE = "999999"
 
         // Shorter than the real game's, so every screen comes round quickly, and hurryTimer()
         // skips the rest of any wait. The real game uses

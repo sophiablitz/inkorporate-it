@@ -55,6 +55,14 @@ class StubServerSocketTest {
     }
 
     @Test
+    fun joiningTheFullRoomCodeFailsWithRoomFull() = runBlocking {
+        client.joinRoom(StubServerSocket.FULL_ROOM_CODE, "Jerry", Avatar())
+        val session = client.state.value
+        assertNull(session.room)
+        assertEquals(ErrorCode.ROOM_FULL, (session.error as GameError.FromServer).code)
+    }
+
+    @Test
     fun onYourTurnYouSeeTheWordAndTheBotsGuessItForPoints() = runBlocking {
         client.createRoom("Jorge", Avatar())
         client.startGame()

@@ -77,6 +77,7 @@ import com.example.inkorporate_it.ui.theme.extraBoldFontFamily
  * - joinError: text to show under the code field when joining failed (null = no error)
  * - onSettings, onCreateGame, onFreeDraw: button taps
  * - onJoinGame: Join tapped with a complete 6-digit code
+ * - onJoinCodeChange: the player edited the code (MainActivity clears joinError then)
  */
 @Composable
 fun HomeScreen(
@@ -89,7 +90,8 @@ fun HomeScreen(
     onJoinGame: (code: String) -> Unit,
     onFreeDraw: () -> Unit,
     modifier: Modifier = Modifier,
-    joinError: String? = null
+    joinError: String? = null,
+    onJoinCodeChange: (code: String) -> Unit = {},
 ) {
     // The code being typed. Only Home needs it, so Home keeps it.
     // rememberSaveable keeps it when the phone rotates. It also stays after a failed join.
@@ -276,7 +278,11 @@ fun HomeScreen(
                                 InkTextField(
                                     value = joinCode,
                                     // filterJoinCode drops letters and stops at 6 digits.
-                                    onValueChange = { typed -> joinCode = filterJoinCode(typed) },
+                                    onValueChange = { typed ->
+                                        val filtered = filterJoinCode(typed)
+                                        if (filtered != joinCode) onJoinCodeChange(filtered)
+                                        joinCode = filtered
+                                    },
                                     placeholder = "Code",
                                     errorText = joinError, // red outline + message when joining failed
                                     // Spaced-out digits, like the design.
