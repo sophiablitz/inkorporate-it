@@ -2,14 +2,17 @@ package com.example.inkorporate_it.ui.component
 
 import android.content.res.Configuration
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -38,7 +41,7 @@ import com.example.inkorporate_it.ui.theme.onSurfaceLight
 import com.example.inkorporate_it.ui.theme.surfaceContainerLowestLight
 
 /*
- * A player's ink blob. Shared: Home shows it big, and the Lobby can show it small.
+ * A player's ink blob. Shared: Home shows it big, and the Lobby/game screens show it small.
  *
  * The blob is drawn on a Canvas from the design's 200 x 200 drawing. Every number
  * below is in those design units; scale() stretches them to the real size, so the
@@ -47,6 +50,9 @@ import com.example.inkorporate_it.ui.theme.surfaceContainerLowestLight
  * Hats and eye styles (hatId, eyesId) are still placeholders and aren't drawn.
  *
  * - size: how big the blob is (width and height)
+ * - showCrown: draws a crown above the blob (used for 1st place on Drawing/Guessing screens)
+ * - showAsGuessed: highlights the blob outline in green once the player has guessed
+ * - showDrawingIcon: shows a pencil badge in Material 3 secondary color when the player is drawing
  * - onEdit: if given, an "Edit" button appears at the bottom right.
  *   Leave it out (null) where editing isn't allowed, like the Lobby.
  */
@@ -57,13 +63,14 @@ fun AvatarBlob(
     size: Dp = 200.dp,
     showCrown: Boolean = false,
     showAsGuessed: Boolean = false,
+    showDrawingIcon: Boolean = false,
     onEdit: ((Avatar) -> Unit)? = null
 ) {
     // Read theme colors here: the Canvas drawing code below can't call MaterialTheme.
     val outline = MaterialTheme.colorScheme.onBackground
     val crownColor = MaterialTheme.colorScheme.secondaryContainer
 
-    // Box stacks its children on top of each other: the blob, then the Edit button.
+    // Box stacks its children on top of each other: the blob, then any badge/Edit button.
     Box(modifier = modifier.size(size)) {
         // semantics: a Canvas is silent to screen readers, so give it a label to read out.
         Canvas(modifier = Modifier.fillMaxSize().semantics { contentDescription = "Player avatar" }) {
@@ -79,6 +86,24 @@ fun AvatarBlob(
                 if (showCrown) {
                     drawCrown(fill = crownColor, outline = outline)
                 }
+            }
+        }
+        // Small pencil badge in Material 3 secondary color when this player is currently drawing.
+        if (showDrawingIcon) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary,
+                border = BorderStroke(1.5.dp, outline),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(20.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_edit),
+                    contentDescription = "Drawing",
+                    modifier = Modifier.padding(3.dp)
+                )
             }
         }
         // Only show the Edit button when someone passed an onEdit function.
@@ -248,5 +273,13 @@ fun AvatarBlobCrownPreview() {
 fun AvatarBlobGuessedPreview() {
     InkorporateitTheme(dynamicColor = false) {
         AvatarBlob(avatar = Avatar(), size = 48.dp, showAsGuessed = true)
+    }
+}
+
+@Preview(showBackground = true, name = "Small - Drawing")
+@Composable
+fun AvatarBlobDrawingPreview() {
+    InkorporateitTheme(dynamicColor = false) {
+        AvatarBlob(avatar = Avatar(), size = 48.dp, showDrawingIcon = true)
     }
 }

@@ -46,7 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.inkorporate_it.ui.component.AvatarBlob
-import com.example.inkorporate_it.ui.component.GuessChatBubble
+import com.example.inkorporate_it.ui.game.GameComponents.GuessChatBubble
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -208,6 +208,7 @@ private fun GuessingPlayersCard(
                             size = 44.dp,
                             showCrown = player == leader,
                             showAsGuessed = player.hasGuessed,
+                            showDrawingIcon = player.isDrawing,
                         )
                         Text(
                             text = player.name,
