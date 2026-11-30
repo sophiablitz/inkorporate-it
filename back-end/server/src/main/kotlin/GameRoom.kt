@@ -1,15 +1,17 @@
 package it.inkorporate
 
+import it.inkorporate.protocol.Avatar
 import it.inkorporate.protocol.MAX_NAME_LENGTH
 import it.inkorporate.protocol.MAX_PLAYERS
 import it.inkorporate.protocol.MIN_PLAYERS_TO_START
 import it.inkorporate.protocol.ROOM_CODE_LENGTH
+import it.inkorporate.protocol.ServerMessage
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 
 // Section 1 (Rooms and connections): RoomRegistry, PlayerConnection and
-// GameRoom. Still to come in GameRoom: state (#85), broadcast and sendTo.
+// GameRoom. TurnManager holds the game's state (#85) and sends its messages.
 
 // The limits (ROOM_CODE_LENGTH, MAX_PLAYERS, MAX_NAME_LENGTH, MIN_PLAYERS_TO_START) come
 // from shared/'s Models.kt, so the app and the server always agree on them (#235).
@@ -22,19 +24,31 @@ private const val MAX_CREATE_ATTEMPTS = 100
  * One phone that has joined a room. The server picks [id]; two players can
  * share a [name], so [id] is what tells them apart.
  *
- * TODO: add avatar once shared/ is in the server build, and the WebSocket
- * session once broadcast and sendTo arrive.
+ * [sendToPhone] is how the server talks to this phone. It's a function, not the
+ * WebSocket itself: Sockets.kt makes one for each phone, which adds the message to
+ * that phone's queue and returns straight away. A separate coroutine sends what's in
+ * the queue, so the game can call [send] while holding its lock, and one slow phone
+ * never holds up the others (Sophia's review of #13). Tests pass their own function
+ * to see what a phone was sent.
  *
  * A plain class, not a data class, for the same reason as [GameRoom]: two
  * players called "Sam" are still two different players.
  */
-class PlayerConnection(val id: String, val name: String) {
+class PlayerConnection(
+    val id: String,
+    val name: String,
+    val avatar: Avatar = Avatar(),
+    private val sendToPhone: (ServerMessage) -> Unit = {},
+) {
     var score: Int = 0
+
+    /** Queues [message] for this phone. Never waits. */
+    fun send(message: ServerMessage) = sendToPhone(message)
 }
 
 /**
  * One game. The [host] is the player who created it, and is always the first
- * entry in [players]. Still to come: state (#85), broadcast and sendTo.
+ * entry in [players]. TurnManager holds the game's state (#85) and sends its messages.
  *
  * [onClosed] runs once the room closes: when the host leaves (#83), or when the
  * last player leaves (#84). [RoomRegistry.create] sets it to remove the room,
@@ -77,8 +91,8 @@ class GameRoom(
      * The checks and the add happen inside the same lock. If they didn't, two
      * phones could both see 7 players, both get in, and make 9.
      *
-     * TODO: when join_room arrives (#80), it needs to tell "full" (ROOM_FULL)
-     * apart from "closed" (ROOM_NOT_FOUND). A Boolean can't say which one.
+     * A Boolean can't tell "full" (ROOM_FULL) apart from "closed" (ROOM_NOT_FOUND),
+     * so TurnManager.join (#80) checks whether the room is closed first.
      */
     fun addPlayer(player: PlayerConnection): Boolean = synchronized(this) {
         if (closed || joined.size >= MAX_PLAYERS) false else joined.add(player)
