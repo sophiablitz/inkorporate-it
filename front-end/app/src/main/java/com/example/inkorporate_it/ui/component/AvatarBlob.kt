@@ -179,7 +179,9 @@ private fun BlobColorSheet(
  * Edit opens the blob color sheet; picking a color calls onAvatarChange.
  * Other screens (Lobby, End of Game) use plain AvatarBlob, with no Edit button.
  *
- * - size: how big the blob is (Home can pass a size that fits the screen)
+ * - size: how big the blob is (Home can pass a size that fits the screen).
+ *   Below MinBlobSizeForEdit (keyboard open on a short phone) the Edit pill is hidden,
+ *   because it would cover the blob. It comes back when the blob grows again.
  * - onEditClick: runs first when Edit is tapped. Home uses it to clear focus,
  *   so a name still being typed gets saved before the sheet opens.
  * - onAvatarChange: gets the new avatar when a color is picked
@@ -201,24 +203,27 @@ fun EditableAvatarBlob(
         AvatarBlob(avatar = avatar, size = size)
 
         // A small pill in the theme's secondaryContainer color (yellow in our theme).
-        InkButton(
-            onClick = {
-                onEditClick()          // Home's listener (clears focus, saves the name)
-                showColorSheet = true  // then open the sheet
-            },
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = inkOnYellow(), // near-black on yellow, in light and dark mode
-            shape = CircleShape,
-            shadow = 3.dp,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-            modifier = Modifier.align(Alignment.BottomEnd)
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_edit),
-                contentDescription = null, // the "Edit" text already says what it does
-                modifier = Modifier.size(18.dp)
-            )
-            Text("Edit")
+        // Only when the blob is big enough to fit it (see MinBlobSizeForEdit below).
+        if (size >= MinBlobSizeForEdit) {
+            InkButton(
+                onClick = {
+                    onEditClick()          // Home's listener (clears focus, saves the name)
+                    showColorSheet = true  // then open the sheet
+                },
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = inkOnYellow(), // near-black on yellow, in light and dark mode
+                shape = CircleShape,
+                shadow = 3.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                modifier = Modifier.align(Alignment.BottomEnd)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_edit),
+                    contentDescription = null, // the "Edit" text already says what it does
+                    modifier = Modifier.size(18.dp)
+                )
+                Text("Edit")
+            }
         }
 
         // The color sheet, on top of Home while it's open.
@@ -233,6 +238,9 @@ fun EditableAvatarBlob(
         }
     }
 }
+
+// Below this size the blob is smaller than its Edit pill, so EditableAvatarBlob hides Edit.
+private val MinBlobSizeForEdit = 120.dp
 
 // dynamicColor = false so the preview shows the team's colors, not wallpaper colors.
 @Preview(showBackground = true, name = "Light, no Edit")

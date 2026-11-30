@@ -10,6 +10,7 @@ fun DrawingScreen(
     state: GameUiState,
     onSendStroke: (Stroke) -> Unit,
     onClearCanvas: () -> Unit,
+    onUndo: () -> Unit,
     modifier: Modifier = Modifier,
     /* STUB: placeholder -- remove once connected*/
     onStubPhase: (phase: GamePhase, isMyTurnToDraw: Boolean) -> Unit
