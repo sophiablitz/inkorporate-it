@@ -157,7 +157,7 @@ fun GuessingScreen(
 }
 
 @Composable
-private fun GuessingPlayersCard(
+public fun GuessingPlayersCard(
     players: List<GamePlayer>,
     chat: List<ChatMessage>,
     modifier: Modifier = Modifier,
@@ -181,8 +181,8 @@ private fun GuessingPlayersCard(
             )
         ) {
             LazyRow(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp ),//10,8
+                horizontalArrangement = Arrangement.spacedBy(5.dp),//10
             ) {
                 items(players) { player ->
                     Column(
