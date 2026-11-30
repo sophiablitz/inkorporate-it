@@ -1,5 +1,6 @@
 package it.inkorporate
 
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 
@@ -11,6 +12,12 @@ private const val CODE_LENGTH = 6
 
 // TODO: use MAX_PLAYERS from shared/ once the protocol has it.
 private const val MAX_PLAYERS = 8
+
+// TODO: use MAX_NAME_LENGTH from shared/ once the protocol has it.
+private const val MAX_NAME_LENGTH = 16 //This is just a constant that defined the max name length of all players. Private, so that its untouchable
+
+// TODO: use MIN_PLAYERS_TO_START from shared/ once the protocol has it.
+private const val MIN_PLAYERS_TO_START = 2 //This is also just a constant that defines the minimum players needed to start the game
 
 // How many codes create() tries before giving up, so it can never loop forever
 // if the codes somehow run out. With a million codes it never gets close.
@@ -111,7 +118,69 @@ class GameRoom(
         if (closesNow) onClosed(this)
         //This basically tells the outside of the block "Hey, if you're listening to this, the room is closed!"
     }
-}
+
+    /**
+     * Set everyone's score back to 0, for play_again (#87). Same room, same
+     * players in the same order, just a fresh scoreboard.
+     *
+     * It loops over [joined] inside the lock, so a player joining or leaving
+     * at that moment can't break the loop halfway through.
+     */
+    fun resetScores() = synchronized(this) { //This is a function called resetScores. Right here, it's defining the function and also calling a lock
+        joined.forEach { it.score = 0 } //Here's what the function itself is doing: when a player taps play_again, they stay in the same room, same order, but the score goes back to 0. 
+        //Nothing should be touching joined here. like at all. The lock is to ensure that the server doesn't crash if someone joins in the middle of a reset, changing the list and making it so that the list could loop indefinitely.
+    }
+
+    /**
+     * True if [player] is this room's host. Only the host may start the game
+     * (#86), so start_game checks this first.
+     *
+     * === means "the very same player", not "a player with the same id and
+     * name". So nobody becomes host by copying the host's details.
+     */
+    fun isHost(player: PlayerConnection): Boolean = player === host // This is a function that basically says: 
+    //Hey, start game (remember push #86?) wants the host to be the one to start the game. 
+    //Start game will send the host's player object to the server, and this function checks if the player object is the same as the host's player object (=== is to check the object content itself, == checks if the id and name match...). If it is, then yes, this player is the host. If not, then no, this player is not the host.
+    //Funilly enough this doesn't even need a lock. Host is always a val, and it doesn't change as of this moment.
+
+    /**
+     * True once the room has at least [MIN_PLAYERS_TO_START] players, so
+     * start_game can begin (#86). A drawing game needs someone to guess.
+     */
+    val hasEnoughPlayers: Boolean
+        get() = synchronized(this) { joined.size >= MIN_PLAYERS_TO_START }
+} 
+    //So we need 2 max players to start. this function gives us that. 
+    //It's a boolean function, locks itself and then basically says 
+    //"Hey, is the joined list size bigger than or equal to 2?"
+    //That's it. 
+
+/**
+ * A new id for a player who creates or joins a room (#79, #80). The server
+ * picks it, never the phone, so nobody can pretend to be someone else.
+ *
+ * A random UUID, like "3f2b9c1e-...". There are so many of them that two
+ * players getting the same one won't happen in practice, so unlike room codes
+ * there's nothing to check or retry.
+ */
+fun newPlayerId(): String = UUID.randomUUID().toString()
+
+/**
+ * The name a player typed, tidied up, or null if nothing is left of it (#79,
+ * #80). create_room and join_room send INVALID_NAME when this is null.
+ *
+ * Spaces at both ends are dropped, then the name is cut to [MAX_NAME_LENGTH]
+ * characters. The end is trimmed again after the cut, because cutting can
+ * leave a space at the end ("Bartholomew     Jones" becomes "Bartholomew").
+ */
+fun cleanName(name: String): String? = //This is a function that basically mods the name of a person to make it readable: 
+    name.trim().take(MAX_NAME_LENGTH).trimEnd().ifEmpty { null } //name (drop spaces) (Keep the firstmost 16 letters) (trim the end of the word again, for spaces in the end) (if theres nothing left, throw null and createroom / joinroom will return invalid.)
+//Sidenote: why are we cutting, instead of just rejecting? 
+//well, it's because it keeps the general game flow going, while the text field
+//can only accept 16 characters anyway. If you guys want me to change this ask.
+
+//If the phone sends its own Id, other people could copy another player's ID and pretend to be them. 
+//There's no real retry loop... because the chance of getting a collision is small asf. 
 
 /**
  * Every live room on the server, by code. There is one registry for the whole

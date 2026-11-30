@@ -145,4 +145,83 @@ class GameRoomTest {
 
         assertFalse(room.addPlayer(PlayerConnection(id = "a", name = "Ana")))
     }
+
+    // ---------- the server picks player ids (#79, #80) ----------
+
+    @Test
+    fun `every new player id is different`() {
+        val ids = List(1000) { newPlayerId() }
+
+        assertEquals(1000, ids.toSet().size)
+    }
+
+    // ---------- names are cleaned before they're used (#79, #80) ----------
+
+    @Test
+    fun `spaces around a name are dropped`() {
+        assertEquals("Ana", cleanName("  Ana  "))
+    }
+
+    @Test
+    fun `an empty or all-spaces name is turned away`() {
+        assertNull(cleanName(""))
+        assertNull(cleanName("     "))
+    }
+
+    @Test
+    fun `a long name is cut to 16 characters`() {
+        assertEquals("A".repeat(16), cleanName("A".repeat(20)))
+    }
+
+    @Test
+    fun `a cut name doesn't end in a space`() {
+        // "Bartholomew" + 5 spaces is exactly 16, so the cut lands on the spaces.
+        assertEquals("Bartholomew", cleanName("Bartholomew     Jones"))
+    }
+
+    // ---------- play_again starts the scores over (#87) ----------
+
+    @Test
+    fun `resetScores sets every score back to 0 and keeps the players`() {
+        val room = GameRoom("123456", host)
+        val ana = PlayerConnection(id = "a", name = "Ana")
+        room.addPlayer(ana)
+        host.score = 300
+        ana.score = 150
+
+        room.resetScores()
+
+        assertEquals(listOf(0, 0), room.players.map { it.score })
+        assertEquals(listOf(host, ana), room.players)
+    }
+
+    // ---------- only the host starts, and not alone (#86) ----------
+
+    @Test
+    fun `only the host is the host`() {
+        val room = GameRoom("123456", host)
+        val ana = PlayerConnection(id = "a", name = "Ana")
+        room.addPlayer(ana)
+
+        assertTrue(room.isHost(host))
+        assertFalse(room.isHost(ana))
+    }
+
+    @Test
+    fun `a copy of the host with the same id and name is not the host`() {
+        val room = GameRoom("123456", host)
+        val copy = PlayerConnection(id = host.id, name = host.name)
+
+        assertFalse(room.isHost(copy))
+    }
+
+    @Test
+    fun `the host alone can't start, but two players can`() {
+        val room = GameRoom("123456", host)
+        assertFalse(room.hasEnoughPlayers)
+
+        room.addPlayer(PlayerConnection(id = "a", name = "Ana"))
+
+        assertTrue(room.hasEnoughPlayers)
+    }
 }
