@@ -1,6 +1,7 @@
 package com.example.inkorporate_it.ui.game
 
 import android.content.res.Configuration
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -8,14 +9,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +41,7 @@ import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.ui.component.LeaveButton
 import com.example.inkorporate_it.ui.component.LeaveGameDialog
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
+import it.inkorporate.protocol.ErrorCode
 
 /*
  * The game: one screen that shows a different composable for each part of the game.
@@ -61,6 +68,8 @@ import com.example.inkorporate_it.ui.theme.InkorporateitTheme
  * - onLeave: go back out of the game (MainActivity pops it off the back stack).
  *   The Leave button and the Back gesture first show LeaveGameDialog; onLeave runs after
  *   GameViewModel.leaveGame(), once the player confirms.
+ * - onJoinFailed: the server said no to creating or joining (wrong code, room full...).
+ *   MainActivity goes back to Home and shows the message under the code field (#232).
  */
 @Composable
 fun GameScreen(
@@ -68,6 +77,7 @@ fun GameScreen(
     username: String,
     avatar: Avatar,
     onLeave: () -> Unit,
+    onJoinFailed: (message: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Creates the ViewModel the first time, with this game's code and player; after that
@@ -89,6 +99,22 @@ fun GameScreen(
     val askToLeave = { showLeaveDialog = true }
     // Without this, Back would close the game without asking or telling the ViewModel.
     BackHandler(onBack = askToLeave)
+
+    // When the state has an error, show it as a toast once, then tell the ViewModel it was
+    // shown so it clears errorMessage. Keyed on the message, so this runs again only when
+    // a new error arrives.
+    val context = LocalContext.current
+    LaunchedEffect(state.errorMessage) {
+        state.errorMessage?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            viewModel.onErrorShown()
+        }
+    }
+
+    // Joining failed: there's no game to show, so leave it. The message goes to Home.
+    LaunchedEffect(state.joinFailedMessage) {
+        state.joinFailedMessage?.let(onJoinFailed)
+    }
 
     if (showLeaveDialog) {
         LeaveGameDialog(
@@ -134,6 +160,13 @@ fun GameScreen(
     modifier: Modifier = Modifier,
     currentPlayerName: String = "",  // this phone's name, so End of game can highlight its row
 ) {
+    // Waiting for the server to answer create_room or join_room. Without this, an empty
+    // lobby shows, and stays if the join fails (#232). Back still offers to leave.
+    if (state.isJoining) {
+        JoiningRoom(modifier)
+        return
+    }
+
     Column {
         // End of game has its own title and uses the whole height, so it skips the top bar.
         if (state.phase != GamePhase.GameOver) {
@@ -167,6 +200,24 @@ fun GameScreen(
                 onStubPhase = onStubPhase,
             )
         }
+    }
+}
+
+/** A spinner and "Joining the room…", centered, while the server hasn't answered yet. */
+@Composable
+private fun JoiningRoom(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator()
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "Joining the room…",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
     }
 }
 
@@ -370,6 +421,12 @@ private fun GameScreenPreview(state: GameUiState) {
             )
         }
     }
+}
+
+@Preview(showBackground = true, name = "Game, joining")
+@Composable
+fun GameScreenJoiningPreview() {
+    GameScreenPreview(GameUiState(isJoining = true))
 }
 
 @Preview(showBackground = true, name = "Game, lobby, light")
