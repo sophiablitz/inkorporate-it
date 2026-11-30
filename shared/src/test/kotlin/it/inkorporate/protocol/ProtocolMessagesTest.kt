@@ -39,7 +39,7 @@ class ProtocolMessagesTest {
 
     @Test
     fun `turn_start carries the word as that player may see it`() {
-        val json = encodeServer(ServerMessage.TurnStart(room, word = "____", turnSeconds = 80))
+        val json = encodeServer(ServerMessage.TurnStart(room, word = "____"))
         assertTrue("\"word\":\"____\"" in json, json)
     }
 
@@ -73,8 +73,7 @@ class ProtocolMessagesTest {
         val messages = listOf(
             ServerMessage.RoomJoined("p1", room),
             ServerMessage.RoomUpdate(room),
-            ServerMessage.YourWord("barn", secondsToStart = 10),
-            ServerMessage.TurnStart(room, "____", 80),
+            ServerMessage.TurnStart(room, "____"),
             ServerMessage.TimeLeft(12),
             ServerMessage.Stroke(part),
             ServerMessage.Undo,

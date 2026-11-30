@@ -23,11 +23,11 @@ import kotlinx.serialization.json.Json
  *  - A turn is one player drawing one word. A round is every player drawing once.
  *
  * A turn, message by message:
- *  1. room_update (phase getting_ready, drawerId set) to everyone,
- *     and your_word to the drawer only.
+ *  1. turn_start to each player (phase getting_ready, drawerId set), with the word
+ *     as they may see it.
  *  2. The drawer sends start_drawing, or SECONDS_TO_START pass.
- *  3. turn_start to each player, with the word as they may see it. time_left once
- *     a second (it also counts down steps 1 and 7).
+ *  3. room_update (phase drawing) to everyone. time_left once a second (it also
+ *     counts down steps 1 and 7).
  *  4. The drawer sends stroke / undo / clear_canvas, relayed to everyone else.
  *  5. Guessers send chat: wrong guesses come back as chat, right ones as correct_guess.
  *  6. Time runs out, everyone guessed, or the drawer left: turn_end to everyone.
@@ -133,21 +133,17 @@ sealed class ServerMessage {
     data class RoomUpdate(val room: Room) : ServerMessage()
 
     /**
-     * To the drawer only, when their turn begins (#160). Everyone else gets a room_update
-     * with phase getting_ready. The timer starts when the drawer sends start_drawing,
-     * or after secondsToStart, whichever comes first.
-     */
-    @Serializable @SerialName("your_word")
-    data class YourWord(val word: String, val secondsToStart: Int) : ServerMessage()
-
-    /**
-     * To each player, when the drawing starts. Everyone gets their own copy, because word
-     * is what that player may see: "barn" for the drawer, "____" for the guessers.
+     * To each player, when a turn begins and the drawer is getting ready (#160).
+     * Everyone gets their own copy, because word is what that player may see: "barn" for
+     * the drawer, "____" for the guessers. Never send the drawer's copy to a guesser.
      * Hidden letters are one underscore each. Spaces and hyphens stay, and the app adds
-     * any gaps between letters. Never send the drawer's copy to a guesser.
+     * any gaps between letters.
+     *
+     * The drawing starts when the drawer sends start_drawing, or after SECONDS_TO_START,
+     * whichever comes first. A room_update with phase drawing tells everyone.
      */
     @Serializable @SerialName("turn_start")
-    data class TurnStart(val room: Room, val word: String, val turnSeconds: Int) : ServerMessage()
+    data class TurnStart(val room: Room, val word: String) : ServerMessage()
 
     /**
      * To everyone, once a second while anything is counting down: the drawer looking at
