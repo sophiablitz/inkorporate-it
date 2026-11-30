@@ -48,3 +48,75 @@ private fun normalizeGuess(guess: String): String =
 /** True when [guess] matches [word] once both are normalized, ignoring capitals and extra spaces. */
 internal fun guessMatches(guess: String, word: String): Boolean =
     normalizeGuess(guess) == normalizeGuess(word)
+
+/** What a chat message turns into, as a decision for #93/#96 to act on: ignored, wrong, or correct. */
+internal enum class GuessOutcome { IGNORE, WRONG, CORRECT }
+
+/**
+ * The chat decision rules from #93/#94/#96/#97, with no sending. Order is significant: the drawer and
+ * anyone who already guessed are ignored before matching, so a late correct guess from them stays IGNORE.
+ */
+internal fun classifyGuess(fromDrawer: Boolean, alreadyGuessed: Boolean, guess: String, word: String): GuessOutcome =
+    when {
+        fromDrawer -> GuessOutcome.IGNORE
+        alreadyGuessed -> GuessOutcome.IGNORE
+        guessMatches(guess, word) -> GuessOutcome.CORRECT
+        else -> GuessOutcome.WRONG
+    }
+
+/**
+ * One turn's correct guesses in record order (#98). Insertion order is the rank order, so a
+ * LinkedHashMap backs it; a repeat playerId is ignored so the first correct guess keeps its rank.
+ */
+internal class TurnGuessLog {
+    private val secondsByPlayer = LinkedHashMap<String, Int>()
+
+    /** Record [playerId]'s first correct guess at [secondsTaken]; a repeat playerId is ignored. */
+    fun record(playerId: String, secondsTaken: Int) {
+        secondsByPlayer.putIfAbsent(playerId, secondsTaken)
+    }
+
+    /** 1-based rank of [playerId] in guess order, or null if they never guessed correctly. */
+    fun rankOf(playerId: String): Int? {
+        val index = correctIds.indexOf(playerId)
+        return if (index < 0) null else index + 1
+    }
+
+    /** Seconds taken by [playerId]'s correct guess, or null if they never guessed correctly. */
+    fun secondsFor(playerId: String): Int? = secondsByPlayer[playerId]
+
+    /** Correct guessers in guess order, as a copy of the backing map. */
+    val correctIds: List<String> get() = secondsByPlayer.keys.toList()
+
+    /** Seconds taken in the same order as [correctIds], as a copy of the backing map. */
+    val secondsInOrder: List<Int> get() = secondsByPlayer.values.toList()
+
+    /** Forget this turn's guesses, for a Guessing.startTurn() to call. */
+    fun clear() = secondsByPlayer.clear()
+}
+
+/**
+ * The #99 end-of-turn condition: true when every player except the drawer has guessed. Returns false
+ * when there are no guessers at all (the drawer alone in the room) so an empty room never looks finished.
+ */
+internal fun everyoneGuessed(playerIds: List<String>, drawerId: String?, guessedIds: Collection<String>): Boolean {
+    val guessers = playerIds.filter { it != drawerId }
+    if (guessers.isEmpty()) return false
+    return guessers.all { it in guessedIds }
+}
+
+/**
+ * The #100 turn scoring: each correct guesser's pointsForGuess by rank, plus the drawer's pointsForDrawer
+ * when [drawerId] isn't null. Players who didn't guess are absent; a LinkedHashMap keeps the order stable.
+ */
+internal fun computeTurnScores(log: TurnGuessLog, turnSeconds: Int, drawerId: String?, totalGuessers: Int): Map<String, Int> {
+    val scores = LinkedHashMap<String, Int>()
+    log.correctIds.forEachIndexed { index, playerId ->
+        val seconds = log.secondsFor(playerId) ?: return@forEachIndexed
+        scores[playerId] = pointsForGuess(index + 1, seconds, turnSeconds, totalGuessers)
+    }
+    if (drawerId != null) {
+        scores[drawerId] = pointsForDrawer(log.secondsInOrder, turnSeconds, totalGuessers)
+    }
+    return scores
+}
