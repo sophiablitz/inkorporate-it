@@ -5,14 +5,15 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /*
- * Every game message the phones and the server send each other.
+ * inkorporate.it message protocol v1: every game message the phones and the server
+ * send each other.
  *
  * Each message is one JSON object with a "type" field, whose value comes from
  * @SerialName. For example ClientMessage.Chat("barn") is {"type":"chat","text":"barn"}.
  * The objects the messages carry (Room, Player, StrokePart...) are in Models.kt.
  *
  * Built from protocol v0 (#11) and Sophia's draft on front-end/game-client.
- * Change it with the leads' sign-off.
+ * Change it only with the team's sign-off.
  *
  * Rules:
  *  - The server decides what is true (phase, who draws, scores, the timer, whether a
@@ -25,7 +26,8 @@ import kotlinx.serialization.json.Json
  *  1. room_update (phase getting_ready, drawerId set) to everyone,
  *     and your_word to the drawer only.
  *  2. The drawer sends start_drawing, or SECONDS_TO_START pass.
- *  3. turn_start to everyone. time_left once a second (it also counts down steps 1 and 7).
+ *  3. turn_start to each player, with the word as they may see it. time_left once
+ *     a second (it also counts down steps 1 and 7).
  *  4. The drawer sends stroke / undo / clear_canvas, relayed to everyone else.
  *  5. Guessers send chat: wrong guesses come back as chat, right ones as correct_guess.
  *  6. Time runs out, everyone guessed, or the drawer left: turn_end to everyone.
@@ -139,11 +141,13 @@ sealed class ServerMessage {
     data class YourWord(val word: String, val secondsToStart: Int) : ServerMessage()
 
     /**
-     * To everyone, when the drawing starts. Guessers use wordLength for the blanks.
-     * There's no word in it: the drawer already got it in your_word.
+     * To each player, when the drawing starts. Everyone gets their own copy, because word
+     * is what that player may see: "barn" for the drawer, "____" for the guessers.
+     * Hidden letters are one underscore each. Spaces and hyphens stay, and the app adds
+     * any gaps between letters. Never send the drawer's copy to a guesser.
      */
     @Serializable @SerialName("turn_start")
-    data class TurnStart(val room: Room, val wordLength: Int, val turnSeconds: Int) : ServerMessage()
+    data class TurnStart(val room: Room, val word: String, val turnSeconds: Int) : ServerMessage()
 
     /**
      * To everyone, once a second while anything is counting down: the drawer looking at

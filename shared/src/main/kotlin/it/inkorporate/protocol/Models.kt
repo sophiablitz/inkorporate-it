@@ -4,11 +4,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /*
- * The shared objects that protocol messages carry (players, rooms, strokes, error codes).
+ * inkorporate.it protocol v1: the shared objects that messages carry (players, rooms,
+ * strokes, error codes).
  * The messages themselves are in Protocol.kt.
  *
  * Built from protocol v0 (#11) and Sophia's draft on front-end/game-client. Change it
- * with the leads' sign-off, since the app and the server both depend on these exact
+ * only with the team's sign-off, since the app and the server both depend on these exact
  * field names.
  *
  * Plain Kotlin only (no Compose Color or Offset): the server uses these too.
