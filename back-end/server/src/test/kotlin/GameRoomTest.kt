@@ -137,4 +137,12 @@ class GameRoomTest {
 
         assertEquals(1, calls)
     }
+
+    @Test
+    fun `nobody can join after the room closes`() {
+        val room = GameRoom("123456", host)
+        room.removePlayer(host)
+
+        assertFalse(room.addPlayer(PlayerConnection(id = "a", name = "Ana")))
+    }
 }
