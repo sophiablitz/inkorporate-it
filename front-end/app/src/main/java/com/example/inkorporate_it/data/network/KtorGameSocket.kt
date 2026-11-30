@@ -8,6 +8,10 @@ import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
+import it.inkorporate.protocol.ClientMessage
+import it.inkorporate.protocol.ServerMessage
+import it.inkorporate.protocol.decodeServer
+import it.inkorporate.protocol.encodeClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,9 +24,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 
 /**
  * The real [GameSocket]: a Ktor WebSocket to the server's /ws route.
+ *
+ * It's the only part of the app that knows messages travel as JSON. It turns each
+ * message into JSON with shared/'s helpers before sending, and each JSON text from
+ * the server back into a message, so the server and the app use one codec.
  *
  * The connection is a loop that keeps listening until the call ends. That loop runs
  * in this class's own [scope], not in a screen's, so it stays open while screens come
@@ -45,8 +54,14 @@ class KtorGameSocket(
     private val _status = MutableStateFlow(ConnectionStatus.Disconnected)
     override val status: StateFlow<ConnectionStatus> = _status.asStateFlow()
 
-    private val _incoming = MutableSharedFlow<String>(extraBufferCapacity = 64)
-    override val incoming: SharedFlow<String> = _incoming.asSharedFlow()
+    private val _incoming = MutableSharedFlow<ServerMessage>(extraBufferCapacity = 64)
+    override val incoming: SharedFlow<ServerMessage> = _incoming.asSharedFlow()
+
+    private val _unreadable = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val unreadable: SharedFlow<Unit> = _unreadable.asSharedFlow()
+
+    /** So a message that keeps failing (like time_left, every second) is only reported once per connection. */
+    private var reportedUnreadable = false
 
     @Synchronized
     override fun connect() {
@@ -57,6 +72,7 @@ class KtorGameSocket(
     /** Connects, then passes on everything the server sends until the connection ends. */
     private suspend fun run() {
         _status.value = ConnectionStatus.Connecting
+        reportedUnreadable = false
         try {
             client.webSocket(url) {
                 session = this
@@ -64,7 +80,7 @@ class KtorGameSocket(
                 Log.d(TAG, "Connected to $url")
                 try {
                     for (frame in incoming) {
-                        if (frame is Frame.Text) _incoming.emit(frame.readText())
+                        if (frame is Frame.Text) receive(frame.readText())
                     }
                 } finally {
                     session = null
@@ -80,9 +96,25 @@ class KtorGameSocket(
         }
     }
 
-    override suspend fun send(text: String): Boolean {
+    /**
+     * Decodes one text from the server and passes it on. If it's broken, or a type this
+     * app doesn't know, logs it, reports it on [unreadable], and keeps listening.
+     */
+    private suspend fun receive(text: String) {
+        try {
+            _incoming.emit(decodeServer(text))
+        } catch (e: SerializationException) {
+            Log.e(TAG, "Couldn't read a message from the server: ${text.take(200)}", e)
+            if (!reportedUnreadable) {
+                reportedUnreadable = true
+                _unreadable.emit(Unit)
+            }
+        }
+    }
+
+    override suspend fun send(message: ClientMessage): Boolean {
         val current = session ?: return false
-        current.send(Frame.Text(text))
+        current.send(Frame.Text(encodeClient(message)))
         return true
     }
 
