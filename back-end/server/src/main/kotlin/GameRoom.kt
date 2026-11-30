@@ -1,5 +1,9 @@
 package it.inkorporate
 
+import it.inkorporate.protocol.MAX_NAME_LENGTH
+import it.inkorporate.protocol.MAX_PLAYERS
+import it.inkorporate.protocol.MIN_PLAYERS_TO_START
+import it.inkorporate.protocol.ROOM_CODE_LENGTH
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
@@ -7,17 +11,8 @@ import kotlin.random.Random
 // Section 1 (Rooms and connections): RoomRegistry, PlayerConnection and
 // GameRoom. Still to come in GameRoom: state (#85), broadcast and sendTo.
 
-// TODO: use ROOM_CODE_LENGTH from shared/ once the protocol is in the server build.
-private const val CODE_LENGTH = 6
-
-// TODO: use MAX_PLAYERS from shared/ once the protocol has it.
-private const val MAX_PLAYERS = 8
-
-// TODO: use MAX_NAME_LENGTH from shared/ once the protocol has it.
-private const val MAX_NAME_LENGTH = 16 //This is just a constant that defined the max name length of all players. Private, so that its untouchable
-
-// TODO: use MIN_PLAYERS_TO_START from shared/ once the protocol has it.
-private const val MIN_PLAYERS_TO_START = 2 //This is also just a constant that defines the minimum players needed to start the game
+// The limits (ROOM_CODE_LENGTH, MAX_PLAYERS, MAX_NAME_LENGTH, MIN_PLAYERS_TO_START) come
+// from shared/'s Models.kt, so the app and the server always agree on them (#235).
 
 // How many codes create() tries before giving up, so it can never loop forever
 // if the codes somehow run out. With a million codes it never gets close.
@@ -189,9 +184,9 @@ fun cleanName(name: String): String? = //This is a function that basically mods 
  */
 class RoomRegistry {
     companion object {
-        /** A random room code: exactly CODE_LENGTH digits, leading zeros allowed. */
+        /** A random room code: exactly ROOM_CODE_LENGTH digits, leading zeros allowed. */
         fun randomRoomCode(random: Random = Random.Default): String =
-            buildString { repeat(CODE_LENGTH) { append(random.nextInt(10)) } }
+            buildString { repeat(ROOM_CODE_LENGTH) { append(random.nextInt(10)) } }
     }
     private val rooms = ConcurrentHashMap<String, GameRoom>()
 
