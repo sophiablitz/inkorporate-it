@@ -26,7 +26,8 @@ import kotlinx.serialization.json.Json
  *  1. room_update (phase getting_ready, drawerId set) to everyone,
  *     and your_word to the drawer only.
  *  2. The drawer sends start_drawing, or SECONDS_TO_START pass.
- *  3. turn_start to each player, with the word as they may see it. time_left once a second (it also counts down steps 1 and 7).
+ *  3. turn_start to each player, with the word as they may see it. time_left once
+ *     a second (it also counts down steps 1 and 7).
  *  4. The drawer sends stroke / undo / clear_canvas, relayed to everyone else.
  *  5. Guessers send chat: wrong guesses come back as chat, right ones as correct_guess.
  *  6. Time runs out, everyone guessed, or the drawer left: turn_end to everyone.
