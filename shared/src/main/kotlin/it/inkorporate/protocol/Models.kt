@@ -137,7 +137,7 @@ const val ROOM_CODE_LENGTH = 6
 /** How long the drawer can look at their word before the turn starts on its own (#160). */
 const val SECONDS_TO_START = 10
 
-/** How long the turn's results show before the next turn starts on its own. The host can skip ahead. */
+/** How long the turn's results show before the next turn starts on its own. */
 const val TURN_RESULTS_SECONDS = 8
 
 /** Longest chat message or guess. The server cuts longer ones. */

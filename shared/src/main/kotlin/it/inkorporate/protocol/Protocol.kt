@@ -31,8 +31,8 @@ import kotlinx.serialization.json.Json
  *  4. The drawer sends stroke / undo / clear_canvas, relayed to everyone else.
  *  5. Guessers send chat: wrong guesses come back as chat, right ones as correct_guess.
  *  6. Time runs out, everyone guessed, or the drawer left: turn_end to everyone.
- *  7. After TURN_RESULTS_SECONDS, or when the host sends next_turn: the next turn,
- *     or game_end after the last turn of the last round.
+ *  7. After TURN_RESULTS_SECONDS: the next turn, or game_end after the last turn of
+ *     the last round.
  */
 
 /**
@@ -107,10 +107,6 @@ sealed class ClientMessage {
      */
     @Serializable @SerialName("chat")
     data class Chat(val text: String) : ClientMessage()
-
-    /** Host only, on the turn's results: go on now instead of waiting TURN_RESULTS_SECONDS. */
-    @Serializable @SerialName("next_turn")
-    data object NextTurn : ClientMessage()
 
     /** Host only, after the game ends: everyone back to the lobby, scores back to 0. */
     @Serializable @SerialName("return_to_lobby")
