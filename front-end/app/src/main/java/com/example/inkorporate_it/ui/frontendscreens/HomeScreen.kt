@@ -344,11 +344,12 @@ private val MaxContentWidth = 420.dp
 private val MinBlobSizeForEdit = 120.dp
 
 /*
- * The theme's text styles, all one step bolder (SemiBold), for Home only.
+ * The theme's text styles, all one step bolder (SemiBold), for Home and the Lobby.
  * Sniglet has no SemiBold file, so Android draws Regular a bit thicker ("fake bold").
+ * internal (not private) so the Lobby can use it too.
  * This belongs in Type.kt so every screen gets it; ask Ismael, then delete this.
  */
-private fun Typography.bolder(): Typography {
+internal fun Typography.bolder(): Typography {
     // copy() keeps size and font, and only changes the weight.
     fun TextStyle.semiBold() = copy(fontWeight = FontWeight.SemiBold)
     return Typography(
