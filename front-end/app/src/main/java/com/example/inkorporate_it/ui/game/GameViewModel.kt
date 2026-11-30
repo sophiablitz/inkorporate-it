@@ -60,8 +60,8 @@ class GameViewModel(
     /** Listens for as long as this ViewModel lives; the socket itself stays open after. */
     private val client = GameClient(socket, viewModelScope)
 
-    // Empty until the server answers create_room or join_room.
-    private val _uiState = MutableStateFlow(GameUiState())
+    // Joining until the server answers create_room or join_room.
+    private val _uiState = MutableStateFlow(GameUiState(isJoining = true))
 
     /** What GameScreen draws. Read-only from outside. */
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
@@ -174,12 +174,18 @@ class GameViewModel(
     }
 
     /**
-     * The server said something. In a room: show the room. Not in one (not joined yet,
-     * or the room closed): keep what's on screen and show why, if there's a reason.
+     * The server said something.
+     * - In a room: show the room.
+     * - Still joining, and the server said no (wrong code, room full...): set
+     *   joinFailedMessage, so GameScreen goes back to Home and shows it there (#232).
+     * - Otherwise not in a room (the room closed): keep what's on screen and show why.
      */
     private fun onServerUpdate(session: GameSession) {
         if (session.room != null) {
             _uiState.value = session.toUiState()
+        } else if (_uiState.value.isJoining) {
+            val error = session.error?.toText() ?: return // no answer yet: keep waiting
+            _uiState.update { it.copy(joinFailedMessage = error) }
         } else {
             val error = session.error?.toText() ?: session.closedReason?.toText()
             _uiState.update { it.copy(errorMessage = error) }

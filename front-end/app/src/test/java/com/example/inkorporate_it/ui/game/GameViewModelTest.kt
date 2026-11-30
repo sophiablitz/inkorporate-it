@@ -69,6 +69,13 @@ class GameViewModelTest {
     }
 
     @Test
+    fun onceInARoomTheScreenIsNoLongerJoining() {
+        val ui = GameSession(myPlayerId = "p1", room = drawingRoom).toUiState()
+        assertFalse(ui.isJoining)
+        assertEquals(null, ui.joinFailedMessage)
+    }
+
+    @Test
     fun whileGettingReadyTheDrawerSeesTheWordAndGuessersSeeWhoIsDrawing() {
         val ready = drawingRoom.copy(phase = RoomPhase.GETTING_READY)
         val drawer = GameSession(myPlayerId = "p2", room = ready, word = "barn").toUiState()

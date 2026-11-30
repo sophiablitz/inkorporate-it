@@ -31,6 +31,8 @@ data class GameUiState(
     val strokes: List<Stroke> = emptyList(),
     val chat: List<ChatMessage> = emptyList(),
     val errorMessage: String? = null,
+    val isJoining: Boolean = false,          // true until the server answers create_room or join_room
+    val joinFailedMessage: String? = null,  // set when creating or joining failed: leave the game and show it on Home
 )
 
 /** Where the game is. Most of the screen stays the same in every phase. */

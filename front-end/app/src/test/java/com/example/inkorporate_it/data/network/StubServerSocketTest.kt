@@ -1,6 +1,7 @@
 package com.example.inkorporate_it.data.network
 
 import it.inkorporate.protocol.Avatar
+import it.inkorporate.protocol.ErrorCode
 import it.inkorporate.protocol.RoomPhase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +12,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,6 +44,32 @@ class StubServerSocketTest {
         assertEquals(RoomPhase.LOBBY, session.phase)
         assertEquals(session.myPlayerId, session.room!!.hostId)
         assertEquals(listOf("Jorge", "Stub player 1", "Stub player 2"), session.room!!.players.map { it.name })
+    }
+
+    @Test
+    fun joiningTheMissingRoomCodeFailsWithRoomNotFound() = runBlocking {
+        client.joinRoom(StubServerSocket.MISSING_ROOM_CODE, "Jerry", Avatar())
+        val session = client.state.value
+        assertNull(session.room)
+        assertEquals(ErrorCode.ROOM_NOT_FOUND, (session.error as GameError.FromServer).code)
+    }
+
+    @Test
+    fun joiningTheFullRoomCodeFailsWithRoomFull() = runBlocking {
+        client.joinRoom(StubServerSocket.FULL_ROOM_CODE, "Jerry", Avatar())
+        val session = client.state.value
+        assertNull(session.room)
+        assertEquals(ErrorCode.ROOM_FULL, (session.error as GameError.FromServer).code)
+    }
+
+    @Test
+    fun theErrorChatAnswersWithAnErrorAndIsNotSentAsChat() = runBlocking {
+        client.joinRoom("012345", "Jerry", Avatar())
+        client.sendChat(StubServerSocket.ERROR_CHAT)
+        val session = client.state.value
+        assertEquals(StubServerSocket.ERROR_CHAT_REPLY, (session.error as GameError.FromServer).message)
+        assertTrue(session.chat.none { it.text == StubServerSocket.ERROR_CHAT })
+        assertTrue(session.room != null) // still in the room
     }
 
     @Test
