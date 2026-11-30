@@ -63,6 +63,16 @@ class StubServerSocketTest {
     }
 
     @Test
+    fun theErrorChatAnswersWithAnErrorAndIsNotSentAsChat() = runBlocking {
+        client.joinRoom("012345", "Jerry", Avatar())
+        client.sendChat(StubServerSocket.ERROR_CHAT)
+        val session = client.state.value
+        assertEquals(StubServerSocket.ERROR_CHAT_REPLY, (session.error as GameError.FromServer).message)
+        assertTrue(session.chat.none { it.text == StubServerSocket.ERROR_CHAT })
+        assertTrue(session.room != null) // still in the room
+    }
+
+    @Test
     fun onYourTurnYouSeeTheWordAndTheBotsGuessItForPoints() = runBlocking {
         client.createRoom("Jorge", Avatar())
         client.startGame()

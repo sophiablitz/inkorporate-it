@@ -39,6 +39,8 @@ import kotlinx.coroutines.launch
  *   starts the game after BOT_HOST_START_SECONDS (guests have no Start button).
  *   Except two codes, for trying out a failed join: MISSING_ROOM_CODE ("000000") answers
  *   with error room_not_found, and FULL_ROOM_CODE ("999999") with error room_full.
+ * - ERROR_CHAT ("!error") sent as chat in a room answers with an error instead of chat,
+ *   for trying out the error toast.
  * - start_game: everyone draws once per round, in join order. The word is always STUB_WORD.
  *   Each turn begins with turn_start. On your turn it has the word, and the drawing starts
  *   with start_drawing or after SECONDS_TO_START. On a bot's turn it has blanks, and the bot
@@ -228,6 +230,11 @@ class StubServerSocket(
     private fun chat(text: String) {
         val current = room ?: return
         if (text.isEmpty()) return
+        // For trying out the error toast while in a room (#230). Not sent as chat.
+        if (text.equals(ERROR_CHAT, ignoreCase = true)) {
+            reply(ServerMessage.ErrorMessage(ErrorCode.UNKNOWN, ERROR_CHAT_REPLY))
+            return
+        }
         val isWord = text.equals(STUB_WORD, ignoreCase = true)
         // The real server's chat rules (TurnManager.onChat), so the word can't leak.
         val ignored = when (current.phase) {
@@ -346,6 +353,12 @@ class StubServerSocket(
 
         /** Joining this code always fails with room_full, so a failed join can be tried. */
         const val FULL_ROOM_CODE = "999999"
+
+        /** Sending this as chat in a room answers with an error, so the error toast can be tried. */
+        const val ERROR_CHAT = "!error"
+
+        /** The error's text. Its code is unknown, so the app shows this text as it is. */
+        const val ERROR_CHAT_REPLY = "Test error from the stub server."
 
         // Shorter than the real game's, so every screen comes round quickly, and hurryTimer()
         // skips the rest of any wait. The real game uses
