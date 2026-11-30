@@ -119,6 +119,14 @@ class GameViewModel(
     }
 
     /**
+     * GameScreen showed errorMessage to the player (as a toast), so clear it.
+     * Without this, the same error would show again after rotation or returning to the app.
+     */
+    fun onErrorShown() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    /**
      * STUB ONLY: jump to a phase, so the placeholder screens' buttons can walk through
      * the game. Delete this once the server sends the real phase changes.
      */

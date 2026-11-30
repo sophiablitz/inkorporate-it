@@ -1,6 +1,7 @@
 package com.example.inkorporate_it.ui.game
 
 import android.content.res.Configuration
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -16,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +92,17 @@ fun GameScreen(
     val askToLeave = { showLeaveDialog = true }
     // Without this, Back would close the game without asking or telling the ViewModel.
     BackHandler(onBack = askToLeave)
+
+    // When the state has an error, show it as a toast once, then tell the ViewModel it was
+    // shown so it clears errorMessage. Keyed on the message, so this runs again only when
+    // a new error arrives.
+    val context = LocalContext.current
+    LaunchedEffect(state.errorMessage) {
+        state.errorMessage?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            viewModel.onErrorShown()
+        }
+    }
 
     if (showLeaveDialog) {
         LeaveGameDialog(
