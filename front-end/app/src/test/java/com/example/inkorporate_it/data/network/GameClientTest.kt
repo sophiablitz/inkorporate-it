@@ -2,6 +2,7 @@ package com.example.inkorporate_it.data.network
 
 import it.inkorporate.protocol.Avatar
 import it.inkorporate.protocol.ClientMessage
+import it.inkorporate.protocol.ErrorCode
 import it.inkorporate.protocol.MAX_POINTS_PER_PART
 import it.inkorporate.protocol.Player
 import it.inkorporate.protocol.Point
@@ -54,7 +55,7 @@ class GameClientTest {
     @Test
     fun everyServerMessageReachesTheState() = runBlocking {
         socket.serverSends(ServerMessage.RoomJoined("p1", drawing))
-        socket.serverSends(ServerMessage.YourWord("barn", 10))
+        socket.serverSends(ServerMessage.TurnStart(drawing.copy(phase = RoomPhase.GETTING_READY), "barn"))
         assertEquals("barn", client.state.value.word)
         assertEquals("p1", client.state.value.myPlayerId)
     }
@@ -120,10 +121,19 @@ class GameClientTest {
     }
 
     @Test
-    fun startDrawingAndNextTurnSendTheirMessages() = runBlocking {
+    fun startDrawingSendsItsMessage() = runBlocking {
         client.startDrawing()
-        client.nextTurn()
-        assertEquals(listOf(ClientMessage.StartDrawing, ClientMessage.NextTurn), socket.sent)
+        assertEquals(listOf(ClientMessage.StartDrawing), socket.sent)
+    }
+
+    @Test
+    fun anUnreadableMessageIsAnErrorButNeverReplacesAnother() = runBlocking {
+        socket.unreadable.emit(Unit)
+        assertEquals(GameError.UnreadableMessage, client.state.value.error)
+
+        socket.serverSends(ServerMessage.ErrorMessage(ErrorCode.ROOM_FULL, "That room is full."))
+        socket.unreadable.emit(Unit)
+        assertEquals(GameError.FromServer(ErrorCode.ROOM_FULL, "That room is full."), client.state.value.error)
     }
 
     @Test

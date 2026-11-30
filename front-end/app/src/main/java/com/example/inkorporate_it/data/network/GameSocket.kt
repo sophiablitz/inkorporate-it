@@ -21,6 +21,9 @@ interface GameSocket {
     /** Every message the server sends, in order. */
     val incoming: Flow<ServerMessage>
 
+    /** Emits when the server sends a message this app can't read, at most once per connection. */
+    val unreadable: Flow<Unit>
+
     /**
      * Opens the connection if it isn't open or opening already. Safe to call any
      * number of times. Once open, it stays open until [close] or the network drops.

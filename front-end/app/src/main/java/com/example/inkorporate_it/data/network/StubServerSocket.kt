@@ -1,6 +1,7 @@
 package com.example.inkorporate_it.data.network
 
 import it.inkorporate.protocol.ClientMessage
+import it.inkorporate.protocol.CloseReason
 import it.inkorporate.protocol.Player
 import it.inkorporate.protocol.Point
 import it.inkorporate.protocol.Room
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -35,15 +37,16 @@ import kotlinx.coroutines.launch
  * - create_room: you host. join_room: "Stub player 1" hosts, with the code you typed, and
  *   starts the game after BOT_HOST_START_SECONDS (guests have no Start button).
  * - start_game: everyone draws once per round, in join order. The word is always STUB_WORD.
- *   Your turn: your_word, then Start (or SECONDS_TO_START). A bot's turn: it starts after
- *   a second and draws a little house.
+ *   Each turn begins with turn_start. On your turn it has the word, and the drawing starts
+ *   with start_drawing or after SECONDS_TO_START. On a bot's turn it has blanks, and the bot
+ *   starts after BOT_SECONDS_TO_START and draws a little house.
  * - The bots chat like players: they say hi in the lobby, and in every turn they aren't
  *   drawing they send a wrong guess or two (plain chat) before guessing right a few
  *   seconds in, so every turn has chat and points to show. Typing STUB_WORD while
  *   guessing scores you too.
  * - Points are fixed and easy to read: 150, 110, then 90 for the 1st, 2nd and 3rd guesser,
  *   and 60 to the drawer for each player who guessed.
- * - next_turn, return_to_lobby, leave_room, close_room: what the real server does.
+ * - return_to_lobby, leave_room, close_room: what the real server does.
  * - time_left: once a second for every countdown (looking at the word, drawing, the
  *   results), so every screen can show how long is left.
  * - hurryTimer(): brings whatever is counting down (looking at the word, drawing, the
@@ -64,6 +67,7 @@ class StubServerSocket(
 
     private val toApp = MutableSharedFlow<ServerMessage>(extraBufferCapacity = 64)
     override val incoming: Flow<ServerMessage> = toApp.asSharedFlow()
+    override val unreadable: Flow<Unit> = emptyFlow() // no JSON here, so nothing to misread
 
     private var room: Room? = null
 
@@ -116,19 +120,21 @@ class StubServerSocket(
 
             ClientMessage.StartGame -> startGame()
             ClientMessage.StartDrawing -> if (room?.phase == RoomPhase.GETTING_READY && room?.drawerId == ME) beginDrawing()
-            ClientMessage.NextTurn -> if (room?.phase == RoomPhase.TURN_OVER) nextTurn()
             is ClientMessage.Chat -> chat(message.text.trim())
             ClientMessage.ReturnToLobby -> backToLobby()
 
-            ClientMessage.LeaveRoom, ClientMessage.CloseRoom -> {
-                cancelTimers()
-                if (room != null) reply(ServerMessage.RoomClosed("The room closed."))
-                room = null
-            }
+            ClientMessage.LeaveRoom -> closeRoom(CloseReason.HOST_LEFT)
+            ClientMessage.CloseRoom -> closeRoom(CloseReason.HOST_CLOSED)
 
             // The server never sends the drawer's own strokes back, so neither does the stub.
             is ClientMessage.Stroke, ClientMessage.Undo, ClientMessage.ClearCanvas -> Unit
         }
+    }
+
+    private fun closeRoom(reason: CloseReason) {
+        cancelTimers()
+        if (room != null) reply(ServerMessage.RoomClosed(reason))
+        room = null
     }
 
     private fun newRoom(code: String, hostId: String, vararg players: Player) = Room(
@@ -150,10 +156,12 @@ class StubServerSocket(
         if (round > settings.rounds) return endGame()
 
         val drawer = current.players[nextIndex % current.players.size]
-        reply(ServerMessage.RoomUpdate(current.copy(
-            phase = RoomPhase.GETTING_READY, round = round, drawerId = drawer.playerId, guessedIds = emptyList(),
-        )))
-        if (drawer.playerId == ME) reply(ServerMessage.YourWord(STUB_WORD, SECONDS_TO_START))
+        reply(ServerMessage.TurnStart(
+            room = current.copy(
+                phase = RoomPhase.GETTING_READY, round = round, drawerId = drawer.playerId, guessedIds = emptyList(),
+            ),
+            word = if (drawer.playerId == ME) STUB_WORD else "_".repeat(STUB_WORD.length),
+        ))
         val secondsToLook = if (drawer.playerId == ME) SECONDS_TO_START else BOT_SECONDS_TO_START
         countDown(secondsToLook) { if (room?.phase == RoomPhase.GETTING_READY) beginDrawing() }
     }
@@ -161,7 +169,7 @@ class StubServerSocket(
     private fun beginDrawing() {
         cancelTimers()
         val current = room ?: return
-        reply(ServerMessage.TurnStart(current.copy(phase = RoomPhase.DRAWING), STUB_WORD.length, settings.turnSeconds))
+        reply(ServerMessage.RoomUpdate(current.copy(phase = RoomPhase.DRAWING)))
         val botDraws = current.drawerId != ME
 
         countDown(
@@ -185,7 +193,7 @@ class StubServerSocket(
     private fun startGame() {
         val current = room ?: return
         room = current.copy(round = 1)
-        nextTurn() // the first turn's room_update tells the app the game started
+        nextTurn() // the first turn_start tells the app the game started
     }
 
     /** Guests have no Start button, so when a bot hosts, it starts the game itself. */

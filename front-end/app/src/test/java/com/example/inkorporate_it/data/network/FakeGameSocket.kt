@@ -20,6 +20,9 @@ class FakeGameSocket : GameSocket {
     private val fromServer = MutableSharedFlow<ServerMessage>(extraBufferCapacity = 16)
     override val incoming: Flow<ServerMessage> = fromServer
 
+    /** A test emits here to pretend the server sent something unreadable. */
+    override val unreadable = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     /** Every message the app sent, in order. */
     val sent = mutableListOf<ClientMessage>()
 

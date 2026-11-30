@@ -11,7 +11,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -65,7 +64,7 @@ class StubServerSocketTest {
     fun guessingTheBotsWordScoresAndNeverShowsTheWordInChat() = runBlocking {
         client.joinRoom("012345", "Jerry", Avatar()) // "Stub player 1" hosts, so it draws first
         client.startGame()
-        assertNull(client.state.value.word) // guessers never get the word
+        assertEquals("____", client.state.value.word) // guessers only get blanks
         awaitPhase(RoomPhase.DRAWING)
 
         client.sendChat("box?")
@@ -73,7 +72,7 @@ class StubServerSocketTest {
         awaitPhase(RoomPhase.TURN_OVER)
 
         val session = client.state.value
-        assertEquals(StubServerSocket.STUB_WORD, session.revealedWord)
+        assertEquals(StubServerSocket.STUB_WORD, session.word) // revealed
         assertTrue(session.chat.any { it.text == "box?" }) // your wrong guess, among the bots' chat
         assertTrue(session.chat.none { it.playerId != null && it.text.equals("barn", ignoreCase = true) })
         assertTrue(you.score > 0)
@@ -144,10 +143,7 @@ class StubServerSocketTest {
         client.createRoom("Jorge", Avatar())
         client.startGame()
         withTimeout(5_000) {
-            while (client.state.value.phase != RoomPhase.GAME_OVER) {
-                if (client.state.value.phase == RoomPhase.TURN_OVER) client.nextTurn()
-                delay(2)
-            }
+            while (client.state.value.phase != RoomPhase.GAME_OVER) delay(2) // every step ends on its own
         }
         assertEquals(2, client.state.value.room!!.round)
         assertTrue(client.state.value.room!!.players.all { it.score > 0 })

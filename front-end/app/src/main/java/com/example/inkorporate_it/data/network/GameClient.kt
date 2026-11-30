@@ -63,6 +63,10 @@ class GameClient(
         scope.launch {
             socket.incoming.collect { message -> _state.update { it.apply(message) } }
         }
+        scope.launch {
+            // Don't replace an error the screen hasn't shown yet.
+            socket.unreadable.collect { _state.update { it.copy(error = it.error ?: GameError.UnreadableMessage) } }
+        }
     }
 
     // --- Room ---
@@ -88,14 +92,11 @@ class GameClient(
 
     // --- Game flow (the server checks who's allowed) ---
 
-    /** Host only, in the lobby. Answer: a room_update with the first drawer getting ready. */
+    /** Host only, in the lobby. Answer: turn_start, with the first drawer getting ready. */
     suspend fun startGame() = send(ClientMessage.StartGame)
 
-    /** Drawer only, after seeing their word (#160). Answer: turn_start. */
+    /** Drawer only, after seeing their word (#160). Answer: a room_update with phase drawing. */
     suspend fun startDrawing() = send(ClientMessage.StartDrawing)
-
-    /** Host only, on a turn's results: go on without waiting. */
-    suspend fun nextTurn() = send(ClientMessage.NextTurn)
 
     /** Host only, after the game ends: everyone back to the lobby. */
     suspend fun returnToLobby() = send(ClientMessage.ReturnToLobby)
@@ -155,7 +156,7 @@ class GameClient(
             socket.status.first { it == ConnectionStatus.Connected }
         }
         val sent = connected != null && socket.send(message)
-        if (!sent) _state.update { it.copy(error = "Couldn't reach the server. Check your connection.") }
+        if (!sent) _state.update { it.copy(error = GameError.NotConnected) }
         return sent
     }
 

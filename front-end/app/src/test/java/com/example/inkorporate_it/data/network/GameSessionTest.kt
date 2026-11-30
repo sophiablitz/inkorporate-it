@@ -1,5 +1,6 @@
 package com.example.inkorporate_it.data.network
 
+import it.inkorporate.protocol.CloseReason
 import it.inkorporate.protocol.Player
 import it.inkorporate.protocol.Point
 import it.inkorporate.protocol.Room
@@ -7,6 +8,7 @@ import it.inkorporate.protocol.RoomPhase
 import it.inkorporate.protocol.ServerMessage
 import it.inkorporate.protocol.StrokePart
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,15 +38,15 @@ class GameSessionTest {
     }
 
     @Test
-    fun onlyTheDrawerKnowsTheWord() {
-        val drawer = GameSession(myPlayerId = "p1", room = lobby)
-            .after(ServerMessage.RoomUpdate(gettingReady), ServerMessage.YourWord("barn", 10))
-        val guesser = GameSession(myPlayerId = "p2", room = lobby).after(ServerMessage.RoomUpdate(gettingReady))
+    fun turnStartGivesEachPlayerTheWordTheyMaySee() {
+        val drawer = GameSession(myPlayerId = "p1", room = lobby).apply(ServerMessage.TurnStart(gettingReady, "barn"))
+        val guesser = GameSession(myPlayerId = "p2", room = lobby).apply(ServerMessage.TurnStart(gettingReady, "____"))
 
         assertEquals("barn", drawer.word)
-        assertEquals(10, drawer.secondsLeft) // the viewing time, until time_left counts it down
         assertTrue(drawer.isMyTurnToDraw)
-        assertNull(guesser.word)
+        assertEquals("____", guesser.word)
+        assertFalse(guesser.isMyTurnToDraw)
+        assertEquals(RoomPhase.GETTING_READY, guesser.phase)
     }
 
     @Test
@@ -55,31 +57,27 @@ class GameSessionTest {
                 ServerMessage.Chat("p2", "box?"),
                 ServerMessage.TurnEnd("barn", mapOf("p2" to 151), drawing.copy(phase = RoomPhase.TURN_OVER)),
             )
-        assertEquals("barn", endOfTurn.revealedWord)
+        assertEquals("barn", endOfTurn.word) // revealed to everyone
         assertEquals(1, endOfTurn.strokes.size) // the drawing stays up on the results screen
 
-        val next = endOfTurn.apply(ServerMessage.RoomUpdate(gettingReady.copy(drawerId = "p2")))
+        val next = endOfTurn.apply(ServerMessage.TurnStart(gettingReady.copy(drawerId = "p2"), "_____"))
         assertTrue(next.strokes.isEmpty())
         assertTrue(next.chat.isEmpty())
-        assertNull(next.revealedWord)
+        assertEquals("_____", next.word)
         assertTrue(next.turnScores.isEmpty())
     }
 
     @Test
-    fun anotherUpdateWhileGettingReadyKeepsTheWord() {
-        val drawer = GameSession(myPlayerId = "p1", room = lobby)
-            .after(ServerMessage.RoomUpdate(gettingReady), ServerMessage.YourWord("barn", 10))
-            .apply(ServerMessage.RoomUpdate(gettingReady.copy(players = lobby.players + Player("p3", "Ana"))))
+    fun startingToDrawKeepsTheWordAndTimeLeftSetsTheTimer() {
+        val drawer = GameSession(myPlayerId = "p1", room = lobby).after(
+            ServerMessage.TurnStart(gettingReady, "barn"),
+            ServerMessage.TimeLeft(10),
+            ServerMessage.RoomUpdate(drawing),
+            ServerMessage.TimeLeft(80),
+        )
         assertEquals("barn", drawer.word)
-    }
-
-    @Test
-    fun turnStartGivesTheBlanksAndTheTimer() {
-        val session = GameSession(myPlayerId = "p2", room = gettingReady)
-            .apply(ServerMessage.TurnStart(drawing, wordLength = 4, turnSeconds = 80))
-        assertEquals(4, session.wordLength)
-        assertEquals(80, session.secondsLeft)
-        assertEquals(RoomPhase.DRAWING, session.phase)
+        assertEquals(80, drawer.secondsLeft)
+        assertEquals(RoomPhase.DRAWING, drawer.phase)
     }
 
     @Test
@@ -102,8 +100,8 @@ class GameSessionTest {
 
     @Test
     fun roomClosedForgetsTheRoomAndSaysWhy() {
-        val session = GameSession(myPlayerId = "p2", room = lobby).apply(ServerMessage.RoomClosed("The host left."))
+        val session = GameSession(myPlayerId = "p2", room = lobby).apply(ServerMessage.RoomClosed(CloseReason.HOST_LEFT))
         assertNull(session.room)
-        assertEquals("The host left.", session.closedReason)
+        assertEquals(CloseReason.HOST_LEFT, session.closedReason)
     }
 }
