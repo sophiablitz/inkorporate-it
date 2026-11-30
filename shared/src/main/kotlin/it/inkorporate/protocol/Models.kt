@@ -123,6 +123,19 @@ enum class ErrorCode {
     @SerialName("not_in_room") NOT_IN_ROOM,               // a game message before create_room or join_room
     @SerialName("wrong_phase") WRONG_PHASE,               // e.g. start_drawing while nobody is getting ready
     @SerialName("bad_message") BAD_MESSAGE,
+
+    /** Any code this app is too old to know. The server never sends it. */
+    @SerialName("unknown") UNKNOWN,
+}
+
+/** Why a room closed. */
+@Serializable
+enum class CloseReason {
+    @SerialName("host_left") HOST_LEFT,
+    @SerialName("host_closed") HOST_CLOSED,
+
+    /** Any reason this app is too old to know. The server never sends it. */
+    @SerialName("unknown") UNKNOWN,
 }
 
 const val MAX_PLAYERS = 8

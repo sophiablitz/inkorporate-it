@@ -50,6 +50,18 @@ class ProtocolMessagesTest {
     }
 
     @Test
+    fun `a reason or code this app doesn't know becomes UNKNOWN`() {
+        assertEquals(
+            ServerMessage.RoomClosed(CloseReason.UNKNOWN),
+            decodeServer("""{"type":"room_closed","reason":"from_the_future"}"""),
+        )
+        assertEquals(
+            ServerMessage.ErrorMessage(ErrorCode.UNKNOWN, "Something new."),
+            decodeServer("""{"type":"error","code":"from_the_future","message":"Something new."}"""),
+        )
+    }
+
+    @Test
     fun `every client message survives encoding and decoding`() {
         val messages = listOf(
             ClientMessage.CreateRoom("Jorge", Avatar()),
@@ -81,7 +93,7 @@ class ProtocolMessagesTest {
             ServerMessage.CorrectGuess("p1"),
             ServerMessage.TurnEnd("barn", mapOf("p1" to 100), room),
             ServerMessage.GameEnd(room),
-            ServerMessage.RoomClosed("The host left."),
+            ServerMessage.RoomClosed(CloseReason.HOST_LEFT),
             ServerMessage.ErrorMessage(ErrorCode.ROOM_FULL, "That room is full."),
         )
         messages.forEach { assertEquals(it, decodeServer(encodeServer(it))) }

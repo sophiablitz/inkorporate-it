@@ -44,6 +44,7 @@ val ProtocolJson = Json {
     ignoreUnknownKeys = true      // an older app won't crash on a newer field
     explicitNulls = false         // null fields are left out of the JSON
     encodeDefaults = true         // fields with default values are still sent
+    coerceInputValues = true      // an enum value this app doesn't know becomes the field's default
 }
 
 fun encodeClient(message: ClientMessage): String =
@@ -181,11 +182,15 @@ sealed class ServerMessage {
     @Serializable @SerialName("game_end")
     data class GameEnd(val room: Room) : ServerMessage()
 
-    /** To everyone, when the host closes the room or leaves. */
+    /** To everyone, when the host closes the room or leaves. The app picks the text to show. */
     @Serializable @SerialName("room_closed")
-    data class RoomClosed(val reason: String) : ServerMessage()
+    data class RoomClosed(val reason: CloseReason = CloseReason.UNKNOWN) : ServerMessage()
 
-    /** To one phone, when something it asked for failed. Not named Error, so it doesn't hide Kotlin's Error. */
+    /**
+     * To one phone, when something it asked for failed. The app picks the text to show from
+     * code. message is for logs, and for codes the app doesn't know.
+     * Not named Error, so it doesn't hide Kotlin's Error.
+     */
     @Serializable @SerialName("error")
-    data class ErrorMessage(val code: ErrorCode, val message: String) : ServerMessage()
+    data class ErrorMessage(val code: ErrorCode = ErrorCode.UNKNOWN, val message: String) : ServerMessage()
 }
