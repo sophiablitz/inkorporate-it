@@ -50,6 +50,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.text)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
+    //JetCompose Ink Library Implementations
     implementation(libs.androidx.ink.authoring.compose)
     implementation(libs.androidx.ink.brush.compose)
     implementation(libs.androidx.ink.rendering)
