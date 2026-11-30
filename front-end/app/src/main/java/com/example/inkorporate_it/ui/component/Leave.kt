@@ -1,14 +1,11 @@
 package com.example.inkorporate_it.ui.component
 
 import android.content.res.Configuration
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,16 +14,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
+// Ink-style Leave button for the game's top bar: white fill, dark outline, hard shadow.
 @Composable
 fun LeaveButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(
+    InkButton(
         onClick = onClick,
-        modifier = modifier.height(44.dp),
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-        colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = MaterialTheme.colorScheme.primary,
-        ),
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        shadow = 4.dp,
         contentPadding = PaddingValues(horizontal = 14.dp),
     ) {
         Text("Leave")

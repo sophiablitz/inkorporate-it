@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.model.AvatarSaver
+import com.example.inkorporate_it.ui.component.InkButton
 import com.example.inkorporate_it.ui.frontendscreens.HomeScreen
 import com.example.inkorporate_it.ui.game.GameScreen
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
@@ -168,7 +168,7 @@ fun PlaceholderScreen(title: String, onBack: () -> Unit, modifier: Modifier = Mo
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(text = title, style = MaterialTheme.typography.headlineSmall)
-        Button(onClick = onBack) { Text("Back") }
+        InkButton(onClick = onBack) { Text("Back") } // ink style, white like Free Draw
     }
 }
 

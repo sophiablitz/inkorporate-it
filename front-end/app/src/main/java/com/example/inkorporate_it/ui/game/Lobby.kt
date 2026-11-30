@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.inkorporate_it.ui.component.InkButton
+import com.example.inkorporate_it.ui.component.inkOnYellow
 import com.example.inkorporate_it.ui.component.PlayerEntry
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 import kotlinx.coroutines.launch
@@ -89,7 +89,8 @@ fun LobbyScreen(
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    Button(
+                    // Ink-style Copy button: yellow like Home's Join game, near-black text.
+                    InkButton(
                         onClick = {
                             coroutineScope.launch {
                                 val clipData = ClipData.newPlainText("Room Code", state.roomCode)
@@ -102,16 +103,13 @@ fun LobbyScreen(
                             }
                             onCopyCode()
                         },
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = inkOnYellow(),
+                        shadow = 4.dp,
+                        contentPadding = PaddingValues(horizontal = 16.dp),
                     ) {
-                        Text(
-                            text = "Copy",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                        Text(text = "Copy")
                     }
                 }
             }

@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.inkorporate_it.ui.component.GuessChatBubble
+import com.example.inkorporate_it.ui.component.InkButton
 import com.example.inkorporate_it.ui.component.InkTextField
 import com.example.inkorporate_it.ui.component.PlayerEntry
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
@@ -118,7 +118,10 @@ fun GuessingScreen(
             shape = MaterialTheme.shapes.medium,
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // Room under Send for its hard shadow (the Surface's shape would cut it off).
+                    .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -136,9 +139,13 @@ fun GuessingScreen(
                     ),
                     keyboardActions = KeyboardActions(onSend = { submitGuess() }),
                 )
-                Button(
+                // Ink-style Send button. Grey (InkButton's disabled look) until something is typed.
+                InkButton(
                     onClick = submitGuess,
                     enabled = draftGuess.isNotBlank(),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shadow = 4.dp,
                 ) {
                     Text("Send")
                 }
