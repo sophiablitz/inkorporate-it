@@ -133,6 +133,7 @@ fun GameScreen(
         onSendMessage = viewModel::onSendMessage,
         onSendStroke = viewModel::onSendStroke,
         onClearCanvas = viewModel::onClearCanvas,
+        onUndo = viewModel::onUndo,
         onContinueGame = viewModel::onStartNextRound,
         onCloseRoom = viewModel::onCloseRoom,
         onGoToLobby = viewModel::onGoToLobby,
@@ -147,9 +148,10 @@ fun GameScreen(
 fun GameScreen(
     state: GameUiState,
     onStartGame: () -> Unit,
-    onSendMessage: (String) -> Unit,  // for GuessingScreen, once it's built
-    onSendStroke: (Stroke) -> Unit,  // for DrawingScreen, once it's built
-    onClearCanvas: () -> Unit,  // for DrawingScreen, once it's built
+    onSendMessage: (String) -> Unit,  // for GuessingScreen
+    onSendStroke: (Stroke) -> Unit,  // for DrawingScreen
+    onClearCanvas: () -> Unit,  // for DrawingScreen
+    onUndo: () -> Unit, // for DrawingScreen
     onContinueGame: () -> Unit,  // for EndOfRound host to continue came after a round
     onCloseRoom: () -> Unit,  // for EndOfGame host to close a room
     onGoToLobby: () -> Unit,  // for EndOfGame host to return to lobby in same room
@@ -182,7 +184,7 @@ fun GameScreen(
             )
 
             GamePhase.Drawing -> if (state.isMyTurnToDraw) {
-                DrawingScreen(state, onSendStroke, onClearCanvas, modifier, onStubPhase)
+                DrawingScreen(state, onSendStroke, onClearCanvas, onUndo, modifier, onStubPhase)
             } else {
                 GuessingScreen(state, onSendMessage, modifier, onStubPhase)
             }
@@ -410,6 +412,7 @@ private fun GameScreenPreview(state: GameUiState) {
                 onSendMessage = {},
                 onSendStroke = {},
                 onClearCanvas = {},
+                onUndo = {},
                 onContinueGame = {},
                 onCloseRoom = {},
                 onGoToLobby = {},
