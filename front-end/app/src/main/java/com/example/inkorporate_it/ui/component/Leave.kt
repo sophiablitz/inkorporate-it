@@ -2,6 +2,7 @@ package com.example.inkorporate_it.ui.component
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,18 +14,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 @Composable
 fun LeaveButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val isDark = isSystemInDarkTheme()
+
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.height(44.dp),
         shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
         colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (isDark) Color.Black else Color.White,
             contentColor = MaterialTheme.colorScheme.primary,
         ),
         contentPadding = PaddingValues(horizontal = 14.dp),
@@ -34,9 +39,9 @@ fun LeaveButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * Asks "Leave the game?" before the player leaves.
- * - onConfirm: the player tapped Leave. Leave the game.
- * - onDismiss: the player tapped Stay, tapped outside the dialog, or used Back. Close the dialog.
+- Asks "Leave the game?" before the player leaves.
+- - onConfirm: the player tapped Leave. Leave the game.
+- - onDismiss: the player tapped Stay, tapped outside the dialog, or used Back. Close the dialog.
  */
 @Composable
 fun LeaveGameDialog(
