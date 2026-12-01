@@ -209,7 +209,12 @@ private fun DrawScope.drawBlob(
     outline: Color,
     showAsGuessed: Boolean = false,
 ) {
-    // 1. The blob: filled with the player's ink color, then its border on top
+    // 1. Shadow: the same shape, 7 units lower, filled with the outline color.
+    translate(top = 7f) {
+        drawPath(BlobPath, color = outline)
+    }
+
+    // 2. The blob: filled with the player's ink color, then its border on top
     //    (green when the player has guessed, standard outline otherwise).
     drawPath(BlobPath, color = inkColor)
     drawPath(
