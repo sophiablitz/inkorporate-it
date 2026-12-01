@@ -186,7 +186,7 @@ fun GameScreen(
             GamePhase.Drawing -> if (state.isMyTurnToDraw) {
                 DrawingScreen(state, onSendStrokes, onClearCanvas, onUndo, modifier)
             } else {
-                GuessingScreen(state, onSendMessage, modifier, onStubPhase)
+                GuessingScreen(state, onSendMessage, modifier)
             }
 
             GamePhase.RoundOver -> EndOfRoundScreen(state, onContinueGame, modifier, onStubPhase)
