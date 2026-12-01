@@ -331,7 +331,7 @@ class TurnManagerTest {
     }
 
     @Test
-    fun `the drawer leaving ends their turn`() = runTest {
+    fun `the drawer leaving ends their turn, and nobody gets points for it`() = runTest {
         val ben = Phone("ben")
         val game = game()
         game.join(ben.player)
@@ -342,10 +342,20 @@ class TurnManagerTest {
         waitForResults()                // ana draws turn 2
         assertEquals("ana", ben.last<ServerMessage.TurnStart>().room.drawerId)
 
+        game.onStartDrawing(ana.player)
+        game.onChat(ben.player, "barn") // the host hasn't guessed yet, so the turn goes on
+        val benBefore = ben.player.score
+
         game.onLeave(ana.player)
 
         assertEquals(2, ben.all<ServerMessage.TurnEnd>().size)
-        assertEquals(RoomPhase.TURN_OVER, ben.last<ServerMessage.TurnEnd>().room.phase)
+        val end = ben.last<ServerMessage.TurnEnd>()
+        assertEquals(RoomPhase.TURN_OVER, end.room.phase)
+        assertTrue(end.turnScores.isEmpty())
+        assertEquals(benBefore, ben.player.score) // even though ben had guessed it
+
+        waitForResults() // and the game carries on
+        assertEquals("ben", host.last<ServerMessage.TurnStart>().room.drawerId)
     }
 
     @Test

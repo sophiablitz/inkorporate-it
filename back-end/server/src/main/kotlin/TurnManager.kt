@@ -107,7 +107,7 @@ class TurnManager(
         when {
             wasHost -> close(CloseReason.HOST_LEFT) // the host is always in an open room, so this covers an empty one too
             isPlaying && room.players.size < MIN_PLAYERS_TO_START -> endGame()
-            wasDrawer && (phase == RoomPhase.GETTING_READY || phase == RoomPhase.DRAWING) -> endTurn()
+            wasDrawer && (phase == RoomPhase.GETTING_READY || phase == RoomPhase.DRAWING) -> endTurn(drawerLeft = true)
             // They were the only one who hadn't guessed, so there's nobody left to wait for.
             phase == RoomPhase.DRAWING && everyoneHasGuessed() -> endTurn()
             else -> broadcast(ServerMessage.RoomUpdate(protocolRoom()))
@@ -244,11 +244,14 @@ class TurnManager(
         countDown(settings.turnSeconds) { endTurn() }
     }
 
-    /** Time's up, everyone guessed, or the drawer left: reveal the word and add up the points. */
-    private fun endTurn() {
+    /**
+     * Time's up, everyone guessed, or the drawer left: reveal the word and add up the points.
+     * If the drawer left, nobody gets any points for the turn (#101).
+     */
+    private fun endTurn(drawerLeft: Boolean = false) {
         stopCountdown()
         val guessers = room.players.count { it !== drawer }
-        val scores = guessing.turnScores(drawer?.id, guessers, settings.turnSeconds, room.players.size)
+        val scores = if (drawerLeft) emptyMap() else guessing.turnScores(drawer?.id, guessers, settings.turnSeconds, room.players.size)
         room.players.forEach { it.score += scores[it.id] ?: 0 }
         phase = RoomPhase.TURN_OVER
 
