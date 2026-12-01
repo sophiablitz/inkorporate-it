@@ -261,11 +261,11 @@ class TurnManagerTest {
     fun `starting to draw early stops the getting-ready countdown`() = runTest {
         val game = game()
         game.onStartGame(host.player)
-        advanceTimeBy(3_001)
+        advanceTimeBy(1_001) // a second in, so there's still time left to skip
         game.onStartDrawing(host.player)
         advanceTimeBy(2_001)
 
-        assertEquals(listOf(10, 9, 8, 7, 80, 79, 78), ana.all<ServerMessage.TimeLeft>().map { it.seconds })
+        assertEquals(listOf(SECONDS_TO_START, SECONDS_TO_START - 1, 80, 79, 78), ana.all<ServerMessage.TimeLeft>().map { it.seconds })
     }
 
     // --- from turn to turn ---
