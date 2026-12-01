@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,13 +62,17 @@ fun GuessingScreen(
     onSendMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Holds the strokes the canvas draws. Guessers can't draw, so it only shows the server's.
+    val drawingState = remember { DrawingState() }
+    // state.strokes is the whole drawing so far, so replace the list rather than add to it.
+    // Adding would copy every stroke again each time the screen redraws (every timer tick).
+    LaunchedEffect(state.strokes) {
+        drawingState.strokes.clear()
+        drawingState.strokes.addAll(state.strokes)
+    }
+
     // Scoped strictly to GuessingScreen: applies ADJUST_NOTHING on entry
     // and restores the original softInputMode in onDispose when leaving this screen.
-    // Local state holder for drawing canvas tools (color, brush size, finished strokes list)
-    val drawingState = remember { DrawingState() }
-    drawingState.apply {
-        strokes.addAll(state.strokes)
-    }
     val view = LocalView.current
     DisposableEffect(view) {
         val window = view.context.findActivity()?.window
