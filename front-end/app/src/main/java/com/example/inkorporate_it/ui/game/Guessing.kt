@@ -206,7 +206,7 @@ private fun GuessingPlayersCard(
                         AvatarBlob(
                             avatar = player.avatar,
                             size = 44.dp,
-                            showCrown = player == leader,
+                            showCrown = player === leader,
                             showAsGuessed = player.hasGuessed,
                             showDrawingIcon = player.isDrawing,
                         )
