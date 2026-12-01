@@ -65,7 +65,7 @@ class GameServer(
             leave()
             val me = newPlayer(name, avatar) ?: return
             val room = registry.create(me)
-            val created = TurnManager(room, words, scope, settings, timing)
+            val created = TurnManager(room, words, scope, settings, timing, warn = { log?.warn(it) })
             games[room] = created
             player = me
             game = created

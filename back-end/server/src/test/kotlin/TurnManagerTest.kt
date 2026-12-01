@@ -40,6 +40,9 @@ class TurnManagerTest {
     private val ana = Phone("ana")
     private val room = GameRoom("123456", host.player)
 
+    /** Every warning the game logged. */
+    private val warnings = mutableListOf<String>()
+
     /** A game with host and ana in the lobby. The word is always "barn". */
     private fun TestScope.game(rounds: Int = 3): TurnManager {
         val game = TurnManager(
@@ -48,6 +51,7 @@ class TurnManagerTest {
             scope = backgroundScope,
             settings = RoomSettings(rounds = rounds, turnSeconds = 80),
             now = { testScheduler.currentTime },
+            warn = { warnings += it },
         )
         game.onCreated()
         assertEquals(null, game.join(ana.player))
@@ -179,6 +183,26 @@ class TurnManagerTest {
         assertTrue(ana.all<ServerMessage.Undo>().isEmpty())
         assertEquals(2, ana.all<ServerMessage.Stroke>().size)
         assertEquals(1, ana.all<ServerMessage.ClearCanvas>().size)
+    }
+
+    @Test
+    fun `refused strokes log one warning a turn`() = runTest {
+        val game = game()
+        game.onStartGame(host.player)
+        game.onStartDrawing(host.player)
+        game.onStroke(host.player, stroke(1))
+        assertTrue(warnings.isEmpty())
+
+        game.onStroke(host.player, stroke(1)) // stroke 1 is already done
+        game.onStroke(host.player, stroke(1))
+        assertEquals(listOf("Room 123456: refused stroke 1 from player host (1 points)"), warnings)
+
+        game.onChat(ana.player, "barn")
+        waitForResults()
+        game.onStartDrawing(ana.player)
+        game.onStroke(ana.player, stroke(1))
+        game.onStroke(ana.player, stroke(1))
+        assertEquals(2, warnings.size) // a new turn, so it warns again
     }
 
     @Test

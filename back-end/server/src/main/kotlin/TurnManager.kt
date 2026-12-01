@@ -38,6 +38,7 @@ data class TurnTiming(
  * - words: the words to draw. Each word is used once per game until they run out.
  * - scope: where the timers run. The server passes its own; tests pass a test scope.
  * - now: the clock, in milliseconds, for scoring how fast each guess was.
+ * - warn: where warnings go. The server passes its log; tests pass a list.
  */
 class TurnManager(
     val room: GameRoom,
@@ -46,6 +47,7 @@ class TurnManager(
     private val settings: RoomSettings = RoomSettings(),
     private val timing: TurnTiming = TurnTiming(),
     private val now: () -> Long = System::currentTimeMillis,
+    private val warn: (String) -> Unit = {},
 ) {
     private var phase = RoomPhase.LOBBY
     private var round = 0
@@ -64,6 +66,9 @@ class TurnManager(
     private var wordBank = WordBank(words)
     private val guessing = Guessing()
     private val canvas = CanvasState()
+
+    /** So a phone that keeps sending bad strokes only adds one warning to the log each turn. */
+    private var warnedAboutStroke = false
 
     /** The running countdown (getting ready, drawing, or results), so a new step can cancel it. */
     private var timer: Job? = null
@@ -171,7 +176,13 @@ class TurnManager(
     @Synchronized
     fun onStroke(by: PlayerConnection, part: StrokePart) {
         if (!isDrawingBy(by)) return
-        if (canvas.addPart(part)) broadcast(ServerMessage.Stroke(part), except = by)
+        if (canvas.addPart(part)) {
+            broadcast(ServerMessage.Stroke(part), except = by)
+        } else if (!warnedAboutStroke) {
+            // The app splits long strokes, so this means either a bug or a full canvas (Sam's review of #249).
+            warnedAboutStroke = true
+            warn("Room ${room.code}: refused stroke ${part.strokeId} from player ${by.id} (${part.points.size} points)")
+        }
     }
 
     @Synchronized
@@ -231,6 +242,7 @@ class TurnManager(
         word = pickWord()
         guessing.startTurn()
         canvas.reset()
+        warnedAboutStroke = false
         phase = RoomPhase.GETTING_READY
 
         // Each player gets their own copy. Never broadcast this one: it would give the word away.
