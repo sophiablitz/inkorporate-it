@@ -17,6 +17,8 @@ The app connects to our server on Render (`wss://inkorporate-it.onrender.com/ws`
 1. Open this top-level folder in Android Studio and let Gradle sync.
 2. Start the emulator and press **Run** in Android Studio, with the `app` configuration selected.
 
+A game needs at least two players. To play alone against bots while you build a screen, set `USE_STUB_SERVER` to `true` in `InkorporateApp.kt`. Change it back to `false` before you commit, or everyone's app will stop connecting to the real server.
+
 ## Run the server on your computer
 
 Do this when you want to try server changes before they're merged and deployed.
