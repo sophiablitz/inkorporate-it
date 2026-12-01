@@ -2,17 +2,14 @@ package com.example.inkorporate_it.ui.component
 
 import android.content.res.Configuration
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,6 +21,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
@@ -41,20 +39,20 @@ import com.example.inkorporate_it.ui.theme.onSurfaceLight
 import com.example.inkorporate_it.ui.theme.surfaceContainerLowestLight
 
 /*
- * A player's ink blob. Shared: Home shows it big, and the Lobby/game screens show it small.
+- A player's ink blob. Shared: Home shows it big, and the Lobby/game screens show it small.
  *
- * The blob is drawn on a Canvas from the design's 200 x 200 drawing. Every number
- * below is in those design units; scale() stretches them to the real size, so the
- * blob looks the same at 220dp on Home and at 48dp in the Lobby.
- * The face is the same for everyone; only avatar.inkColor changes.
- * Hats and eye styles (hatId, eyesId) are still placeholders and aren't drawn.
+- The blob is drawn on a Canvas from the design's 200 x 200 drawing. Every number
+- below is in those design units; scale() stretches them to the real size, so the
+- blob looks the same at 220dp on Home and at 48dp in the Lobby.
+- The face is the same for everyone; only avatar.inkColor changes.
+- Hats and eye styles (hatId, eyesId) are still placeholders and aren't drawn.
  *
- * - size: how big the blob is (width and height)
- * - showCrown: draws a crown above the blob (used for 1st place on Drawing/Guessing screens)
- * - showAsGuessed: highlights the blob outline in green once the player has guessed
- * - showDrawingIcon: shows a pencil badge in Material 3 secondary color when the player is drawing
- * - onEdit: if given, an "Edit" button appears at the bottom right.
- *   Leave it out (null) where editing isn't allowed, like the Lobby.
+- - size: how big the blob is (width and height)
+- - showCrown: draws a crown above the blob (used for 1st place on Drawing/Guessing screens)
+- - showAsGuessed: turns the blob's border green once the player has guessed (Drawing/Guessing screens)
+- - showDrawingIcon: shows a solid pencil filled with Material 3 secondary color and a theme-adaptive outline on top of the blob when the player is drawing (Drawing/Guessing screens)
+- - onEdit: if given, an "Edit" button appears at the bottom right.
+-   Leave it out (null) where editing isn't allowed, like the Lobby.
  */
 @Composable
 fun AvatarBlob(
@@ -69,11 +67,18 @@ fun AvatarBlob(
     // Read theme colors here: the Canvas drawing code below can't call MaterialTheme.
     val outline = MaterialTheme.colorScheme.onBackground
     val crownColor = MaterialTheme.colorScheme.secondaryContainer
+    val pencilColor = MaterialTheme.colorScheme.primary
 
-    // Box stacks its children on top of each other: the blob, then any badge/Edit button.
+    // Box stacks its children on top of each other: the blob, then any Edit button.
     Box(modifier = modifier.size(size)) {
         // semantics: a Canvas is silent to screen readers, so give it a label to read out.
-        Canvas(modifier = Modifier.fillMaxSize().semantics { contentDescription = "Player avatar" }) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics {
+                    contentDescription = if (showDrawingIcon) "Player avatar, drawing" else "Player avatar"
+                }
+        ) {
             // How many pixels one design unit is. this.size is the Canvas size in pixels.
             val unit = this.size.width / DESIGN_SIZE
             // Draw in design units from the top-left corner (pivot = Offset.Zero).
@@ -86,24 +91,9 @@ fun AvatarBlob(
                 if (showCrown) {
                     drawCrown(fill = crownColor, outline = outline)
                 }
-            }
-        }
-        // Small pencil badge in Material 3 secondary color when this player is currently drawing.
-        if (showDrawingIcon) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondary,
-                contentColor = MaterialTheme.colorScheme.onSecondary,
-                border = BorderStroke(1.5.dp, outline),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(20.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_edit),
-                    contentDescription = "Drawing",
-                    modifier = Modifier.padding(3.dp)
-                )
+                if (showDrawingIcon) {
+                    drawPencil(fill = pencilColor, outline = outline)
+                }
             }
         }
         // Only show the Edit button when someone passed an onEdit function.
@@ -170,6 +160,16 @@ private val CrownPath: Path = Path().apply {
     close()
 }
 
+// Solid thick pencil silhouette (body + tip) drawn in design units, centered at (0, 0).
+private val SolidPencilPath: Path = Path().apply {
+    moveTo(-11f, -38f)
+    lineTo(11f, -38f)
+    lineTo(11f, 16f)
+    lineTo(0f, 36f)
+    lineTo(-11f, 16f)
+    close()
+}
+
 private val GuessedGreen = Color(0xFF00E676)
 
 // The face uses the LIGHT theme's white and ink on purpose: eyes stay white with
@@ -179,21 +179,33 @@ private val EyeWhite = surfaceContainerLowestLight
 private val FaceInk = onSurfaceLight
 
 /*
- * Draws the blob in design units (0 to 200). Called inside scale(), so
- * all positions and line widths grow and shrink with the blob's size.
+- Draws a solid pencil filled with Material 3 secondary color and stroked with
+- black (light mode) / white (dark mode) on top of the bottom-right of the blob.
+ */
+private fun DrawScope.drawPencil(fill: Color, outline: Color) {
+    translate(left = 166f, top = 162f) {
+        rotate(degrees = 42f, pivot = Offset.Zero) {
+            drawPath(SolidPencilPath, color = fill)
+            drawPath(
+                SolidPencilPath,
+                color = outline,
+                style = Stroke(width = 4f, join = StrokeJoin.Round),
+            )
+        }
+    }
+}
+
+/*
+- Draws the blob in design units (0 to 200). Called inside scale(), so
+- all positions and line widths grow and shrink with the blob's size.
  */
 private fun DrawScope.drawBlob(
     inkColor: Color,
     outline: Color,
     showAsGuessed: Boolean = false,
 ) {
-    // 1. Shadow: the same shape, 7 units lower, filled with the outline color.
-    translate(top = 7f) {
-        drawPath(BlobPath, color = outline)
-    }
-
-    // 2. The blob: filled with the player's ink color, then an outline on top
-    //    (thick bright green when the player has guessed correctly).
+    // 1. The blob: filled with the player's ink color, then its border on top
+    //    (green when the player has guessed, standard outline otherwise).
     drawPath(BlobPath, color = inkColor)
     drawPath(
         path = BlobPath,
@@ -201,17 +213,17 @@ private fun DrawScope.drawBlob(
         style = Stroke(width = if (showAsGuessed) 8f else 4f),
     )
 
-    // 3. Eyes: white circles (radius 16) with a 3-unit outline.
+    // 2. Eyes: white circles (radius 16) with a 3-unit outline.
     for (eyeCenter in listOf(Offset(72f, 92f), Offset(128f, 92f))) {
         drawCircle(EyeWhite, radius = 16f, center = eyeCenter)
         drawCircle(FaceInk, radius = 16f, center = eyeCenter, style = Stroke(width = 3f))
     }
 
-    // 4. Pupils: dark circles (radius 7), a little right of and below each eye's center.
+    // 3. Pupils: dark circles (radius 7), a little right of and below each eye's center.
     drawCircle(FaceInk, radius = 7f, center = Offset(76f, 95f))
     drawCircle(FaceInk, radius = 7f, center = Offset(132f, 95f))
 
-    // 5. Mouth: a 4-unit line with round ends, not filled in.
+    // 4. Mouth: a 4-unit line with round ends, not filled in.
     drawPath(MouthPath, color = FaceInk, style = Stroke(width = 4f, cap = StrokeCap.Round))
 }
 
