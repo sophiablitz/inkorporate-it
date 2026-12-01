@@ -147,8 +147,11 @@ const val MAX_NAME_LENGTH = 16
 /** Room codes are exactly this many digits. */
 const val ROOM_CODE_LENGTH = 6
 
-/** How long the drawer can look at their word before the turn starts on its own (#160). */
-const val SECONDS_TO_START = 10
+/**
+ * How long the drawer can look at their word before the drawing starts on its own (#160).
+ * It can be short, because their word stays at the top of the screen while they draw.
+ */
+const val SECONDS_TO_START = 3
 
 /** How long the turn's results show before the next turn starts on its own. */
 const val TURN_RESULTS_SECONDS = 8
