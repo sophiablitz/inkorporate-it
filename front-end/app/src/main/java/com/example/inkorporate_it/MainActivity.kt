@@ -63,9 +63,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // TEMPORARY (#141): connect to the local server when the app starts.
-        // The counter screen's ViewModel takes this over in #144.
-        (application as InkorporateApp).socket.connect()
+        // No connect() here: GameClient opens the app's socket the first time it sends.
         enableEdgeToEdge()
         setContent {
             // dynamicColor = false: use the team's Material Theme Builder colors,
@@ -83,6 +81,10 @@ class MainActivity : ComponentActivity() {
                 }
                 var username by rememberSaveable { mutableStateOf(randomDefaultUsername()) }
 
+                // Why the last create or join failed, shown under Home's code field (#232).
+                // Cleared when the player tries again or edits the code.
+                var joinError by rememberSaveable { mutableStateOf<String?>(null) }
+
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     // innerPadding keeps content clear of the status and navigation bars.
                     // The phone's Back gesture pops the back stack, so it returns to Home.
@@ -98,10 +100,18 @@ class MainActivity : ComponentActivity() {
                                 onUsernameChange = { username = it },
                                 onAvatarChange = { avatar = it },
                                 onSettings = { navController.navigate(AppRoute.Settings) },
-                                onCreateGame = { navController.navigate(AppRoute.Game(code = null)) },
+                                onCreateGame = {
+                                    joinError = null
+                                    navController.navigate(AppRoute.Game(code = null))
+                                },
                                 // HomeScreen only calls this with a complete 6-digit code.
-                                onJoinGame = { code -> navController.navigate(AppRoute.Game(code = code)) },
+                                onJoinGame = { code ->
+                                    joinError = null
+                                    navController.navigate(AppRoute.Game(code = code))
+                                },
                                 onFreeDraw = { navController.navigate(AppRoute.FreeDraw) },
+                                joinError = joinError,
+                                onJoinCodeChange = { joinError = null },
                             )
                         }
                         // The whole game (lobby, rounds, end screens). GameScreen creates its
@@ -116,6 +126,10 @@ class MainActivity : ComponentActivity() {
                                 username = username,
                                 avatar = avatar,
                                 onLeave = { navController.popBackStack() },
+                                onJoinFailed = { message ->
+                                    joinError = message
+                                    navController.popBackStack()
+                                },
                             )
                         }
                         composable<AppRoute.Settings> {

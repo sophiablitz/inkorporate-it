@@ -1,30 +1,47 @@
 package com.example.inkorporate_it.ui.game
 
 import android.content.res.Configuration
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.ui.component.LeaveButton
+import com.example.inkorporate_it.ui.component.LeaveGameDialog
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
+import it.inkorporate.protocol.ErrorCode
 
 /*
  * The game: one screen that shows a different composable for each part of the game.
@@ -49,7 +66,10 @@ import com.example.inkorporate_it.ui.theme.InkorporateitTheme
  * - gameCode: null = create a new game, a 6-digit code = join that game
  * - username, avatar: this player, as set on Home. Sent to the room when creating or joining.
  * - onLeave: go back out of the game (MainActivity pops it off the back stack).
- *   Runs after GameViewModel.leaveGame(), for both the Leave button and the Back gesture.
+ *   The Leave button and the Back gesture first show LeaveGameDialog; onLeave runs after
+ *   GameViewModel.leaveGame(), once the player confirms.
+ * - onJoinFailed: the server said no to creating or joining (wrong code, room full...).
+ *   MainActivity goes back to Home and shows the message under the code field (#232).
  */
 @Composable
 fun GameScreen(
@@ -57,6 +77,7 @@ fun GameScreen(
     username: String,
     avatar: Avatar,
     onLeave: () -> Unit,
+    onJoinFailed: (message: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Creates the ViewModel the first time, with this game's code and player; after that
@@ -69,12 +90,42 @@ fun GameScreen(
     // collectAsStateWithLifecycle stops listening while the app is in the background.
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val leave = {
-        viewModel.leaveGame()
-        onLeave()
+    // Whether the "Leave the game?" dialog is showing. rememberSaveable keeps it open
+    // when the phone rotates.
+    var showLeaveDialog by rememberSaveable { mutableStateOf(false) }
+
+    // The Leave button and the Back gesture both ask first, so a stray tap or swipe
+    // doesn't drop the player out of the game.
+    val askToLeave = { showLeaveDialog = true }
+    // Without this, Back would close the game without asking or telling the ViewModel.
+    BackHandler(onBack = askToLeave)
+
+    // When the state has an error, show it as a toast once, then tell the ViewModel it was
+    // shown so it clears errorMessage. Keyed on the message, so this runs again only when
+    // a new error arrives.
+    val context = LocalContext.current
+    LaunchedEffect(state.errorMessage) {
+        state.errorMessage?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            viewModel.onErrorShown()
+        }
     }
-    // Without this, Back would close the game without telling the ViewModel.
-    BackHandler(onBack = leave)
+
+    // Joining failed: there's no game to show, so leave it. The message goes to Home.
+    LaunchedEffect(state.joinFailedMessage) {
+        state.joinFailedMessage?.let(onJoinFailed)
+    }
+
+    if (showLeaveDialog) {
+        LeaveGameDialog(
+            onConfirm = {
+                showLeaveDialog = false
+                viewModel.leaveGame()
+                onLeave()
+            },
+            onDismiss = { showLeaveDialog = false },
+        )
+    }
 
     GameScreen(
         state = state,
@@ -82,11 +133,13 @@ fun GameScreen(
         onSendMessage = viewModel::onSendMessage,
         onSendStroke = viewModel::onSendStroke,
         onClearCanvas = viewModel::onClearCanvas,
+        onUndo = viewModel::onUndo,
         onContinueGame = viewModel::onStartNextRound,
         onCloseRoom = viewModel::onCloseRoom,
         onGoToLobby = viewModel::onGoToLobby,
-        onLeave = leave,
+        onLeave = askToLeave,
         onStubPhase = viewModel::stubSetPhase,
+        currentPlayerName = username,
         modifier = modifier,
     )
 }
@@ -95,18 +148,33 @@ fun GameScreen(
 fun GameScreen(
     state: GameUiState,
     onStartGame: () -> Unit,
-    onSendMessage: (String) -> Unit,  // for GuessingScreen, once it's built
-    onSendStroke: (Stroke) -> Unit,  // for DrawingScreen, once it's built
-    onClearCanvas: () -> Unit,  // for DrawingScreen, once it's built
+    onSendMessage: (String) -> Unit,  // for GuessingScreen
+    onSendStroke: (Stroke) -> Unit,  // for DrawingScreen
+    onClearCanvas: () -> Unit,  // for DrawingScreen
+    onUndo: () -> Unit, // for DrawingScreen
     onContinueGame: () -> Unit,  // for EndOfRound host to continue came after a round
     onCloseRoom: () -> Unit,  // for EndOfGame host to close a room
     onGoToLobby: () -> Unit,  // for EndOfGame host to return to lobby in same room
     onLeave: () -> Unit,  // for player to leave a game
     onStubPhase: (phase: GamePhase, isMyTurnToDraw: Boolean) -> Unit, // STUB: placeholder buttons
     modifier: Modifier = Modifier,
+    currentPlayerName: String = "",  // this phone's name, so End of game can highlight its row
 ) {
+    // Waiting for the server to answer create_room or join_room. Without this, an empty
+    // lobby shows, and stays if the join fails (#232). Back still offers to leave.
+    if (state.isJoining) {
+        JoiningRoom(modifier)
+        return
+    }
+
     Column {
-        TopBar(onLeave)
+        // End of game has its own title and uses the whole height, so it skips the top bar.
+        if (state.phase != GamePhase.GameOver) {
+            TopBar(
+                state = state,
+                onLeave = onLeave,
+            )
+        }
 
         when (state.phase) {
             GamePhase.Waiting -> LobbyScreen(
@@ -116,7 +184,7 @@ fun GameScreen(
             )
 
             GamePhase.Drawing -> if (state.isMyTurnToDraw) {
-                DrawingScreen(state, onSendStroke, onClearCanvas, modifier, onStubPhase)
+                DrawingScreen(state, onSendStroke, onClearCanvas, onUndo, modifier, onStubPhase)
             } else {
                 GuessingScreen(state, onSendMessage, modifier, onStubPhase)
             }
@@ -124,13 +192,32 @@ fun GameScreen(
             GamePhase.RoundOver -> EndOfRoundScreen(state, onContinueGame, modifier, onStubPhase)
 
             GamePhase.GameOver -> EndOfGameScreen(
-                state,
-                onCloseRoom,
-                onGoToLobby,
-                modifier,
-                onStubPhase
+                state = state,
+                onCloseRoom = onCloseRoom,
+                onGoToLobby = onGoToLobby,
+                modifier = modifier,
+                currentPlayerName = currentPlayerName,
+                onStubPhase = onStubPhase,
             )
         }
+    }
+}
+
+/** A spinner and "Joining the room…", centered, while the server hasn't answered yet. */
+@Composable
+private fun JoiningRoom(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator()
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "Joining the room…",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
     }
 }
 
@@ -139,30 +226,178 @@ fun GameScreen(
  * Not used yet: move them into those screens' files when they're built.
  */
 
+/**
+ * The Leave button, the title, and on the right either the round and timer or the brand.
+ * - round, totalRounds, secondsLeft: when all three are given, the right side shows
+ *   "Round 2 of 4" above the time left ("0:42"). If any is null, it shows "Inkorporate.it".
+ */
 @Composable
-private fun TopBar(onLeave: () -> Unit) {
-    // Top bar: Leave button
-    Row(
-        modifier = Modifier
+private fun TopBar(
+    state: GameUiState,
+    onLeave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 16.dp)
+            .padding(top = 16.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.5.dp, if (isSystemInDarkTheme()) Color.White else Color.Black),
     ) {
-        LeaveButton(onClick = onLeave)
-        Spacer(Modifier.width(12.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            LeaveButton(onClick = onLeave)
+            Spacer(Modifier.width(12.dp))
+            // weight(1f): the title takes the space in the middle and cuts off with "…"
+            // instead of pushing the right side off the screen.
+            when (state.phase) {
+                GamePhase.Waiting -> Text(
+                    text = "Lobby",
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                GamePhase.Drawing ->
+                    if (state.isMyTurnToDraw) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = "YOUR WORD",
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                            )
+                            Text(
+                                text = state.wordHint.uppercase(),
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = state.wordHint.uppercase(),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 2.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+
+                GamePhase.RoundOver -> Text(
+                    text = state.wordHint.uppercase(),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 2.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+
+                GamePhase.GameOver -> Text(text = "", modifier = Modifier.weight(1f))
+            }
+
+            Spacer(Modifier.width(12.dp))
+            if (state.phase == GamePhase.Drawing || state.phase == GamePhase.RoundOver) {
+                RoundAndTimer(state.round, state.totalRounds, state.secondsLeft)
+            } else {
+                Text(
+                    text = "Inkorporate.it",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF451FCF),
+                )
+            }
+        }
+    }
+}
+
+/** "Round 2 of 4" above the time left, right-aligned. */
+@Composable
+private fun RoundAndTimer(round: Int, totalRounds: Int, secondsLeft: Int) {
+    Column(horizontalAlignment = Alignment.End) {
+        Timer(secondsLeft)
         Text(
-            text = "Lobby",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = "Inkorporate.it",
-            fontSize = 18.sp,
+            text = "Round $round/$totalRounds",
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF451FCF),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
+}
+
+/**
+ * Displays the remaining round time (e.g. "0:45").
+ * Turns red when 10 seconds or less remain.
+ */
+@Composable
+private fun Timer(
+    secondsLeft: Int,
+    modifier: Modifier = Modifier,
+) {
+    val safeSeconds = secondsLeft.coerceAtLeast(0)
+    val minutes = safeSeconds / 60
+    val seconds = safeSeconds % 60
+    val formattedTime = "%d:%02d".format(minutes, seconds)
+
+    val isLowTime = safeSeconds in 1..10
+    val textColor = if (isLowTime) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(
+            width = 1.5.dp,
+            color = if (isLowTime) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = formattedTime,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = textColor,
+            )
+        }
+    }
+}
+
+/** 42 -> "0:42", 75 -> "1:15". Never shows a negative time. */
+internal fun formatSeconds(seconds: Int): String {
+    val safe = seconds.coerceAtLeast(0)
+    return "${safe / 60}:${(safe % 60).toString().padStart(2, '0')}"
 }
 
 // --- Previews (dynamicColor = false shows the team's colors, not wallpaper colors) ---
@@ -177,6 +412,7 @@ private fun GameScreenPreview(state: GameUiState) {
                 onSendMessage = {},
                 onSendStroke = {},
                 onClearCanvas = {},
+                onUndo = {},
                 onContinueGame = {},
                 onCloseRoom = {},
                 onGoToLobby = {},
@@ -185,6 +421,12 @@ private fun GameScreenPreview(state: GameUiState) {
             )
         }
     }
+}
+
+@Preview(showBackground = true, name = "Game, joining")
+@Composable
+fun GameScreenJoiningPreview() {
+    GameScreenPreview(GameUiState(isJoining = true))
 }
 
 @Preview(showBackground = true, name = "Game, lobby, light")
@@ -201,6 +443,18 @@ fun GameScreenLobbyPreview() {
 @Composable
 fun GameScreenGuessingPreview() {
     GameScreenPreview(previewGuesserState)
+}
+
+@Preview(showBackground = true, name = "Drawing")
+@Composable
+fun GameScreenDrawingPreview() {
+    GameScreenPreview(
+        previewGuesserState.copy(
+            phase = GamePhase.Drawing,
+            isMyTurnToDraw = true,
+            wordHint = "TREE"
+        )
+    )
 }
 
 @Preview(showBackground = true, name = "Game, end of round")
