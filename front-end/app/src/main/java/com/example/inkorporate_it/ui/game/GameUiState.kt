@@ -90,6 +90,7 @@ fun createInkStroke(
             y = point.y,
             elapsedTimeMillis = index * 16L // arbitrary value. later use real time.
         )
+        inputs.add(reusableInput)
     }
     return Stroke(brush, inputs)
 }
