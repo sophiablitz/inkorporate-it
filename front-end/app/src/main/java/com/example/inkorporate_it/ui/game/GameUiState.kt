@@ -36,7 +36,7 @@ data class GameUiState(
 )
 
 /** Where the game is. Most of the screen stays the same in every phase. */
-enum class GamePhase { Waiting, Drawing, RoundOver, GameOver }
+enum class GamePhase { Waiting, Drawing, RoundOver, GameOver, None }
 
 /** One player as the game screen shows them. */
 data class GamePlayer(

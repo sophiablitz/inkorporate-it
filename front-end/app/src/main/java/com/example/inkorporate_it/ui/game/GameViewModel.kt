@@ -188,7 +188,7 @@ class GameViewModel(
             _uiState.update { it.copy(joinFailedMessage = error) }
         } else {
             val error = session.error?.toText() ?: session.closedReason?.toText()
-            _uiState.update { it.copy(errorMessage = error) }
+            _uiState.update { it.copy(phase = GamePhase.None, errorMessage = error) }
         }
     }
 

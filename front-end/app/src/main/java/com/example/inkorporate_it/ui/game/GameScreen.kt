@@ -90,6 +90,10 @@ fun GameScreen(
     // collectAsStateWithLifecycle stops listening while the app is in the background.
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    if (state.phase == GamePhase.None) {
+        onLeave()
+    }
+
     // Whether the "Leave the game?" dialog is showing. rememberSaveable keeps it open
     // when the phone rotates.
     var showLeaveDialog by rememberSaveable { mutableStateOf(false) }
@@ -160,6 +164,7 @@ fun GameScreen(
     modifier: Modifier = Modifier,
     currentPlayerName: String = "",  // this phone's name, so End of game can highlight its row
 ) {
+    if (state.phase == GamePhase.None) onLeave()
     // Waiting for the server to answer create_room or join_room. Without this, an empty
     // lobby shows, and stays if the join fails (#232). Back still offers to leave.
     if (state.isJoining) {
@@ -177,7 +182,7 @@ fun GameScreen(
         }
 
         when (state.phase) {
-            GamePhase.Waiting -> LobbyScreen(
+            GamePhase.Waiting, GamePhase.None -> LobbyScreen(
                 state = state,
                 onStart = onStartGame,
                 modifier = modifier,
@@ -317,6 +322,7 @@ private fun TopBar(
                 )
 
                 GamePhase.GameOver -> Text(text = "", modifier = Modifier.weight(1f))
+                GamePhase.None -> onLeave()
             }
 
             Spacer(Modifier.width(12.dp))
