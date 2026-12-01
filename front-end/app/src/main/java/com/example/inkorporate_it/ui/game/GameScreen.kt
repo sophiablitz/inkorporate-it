@@ -1,6 +1,7 @@
 package com.example.inkorporate_it.ui.game
 
 import android.content.res.Configuration
+import androidx.ink.strokes.Stroke
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -131,7 +132,7 @@ fun GameScreen(
         state = state,
         onStartGame = viewModel::onStartGame,
         onSendMessage = viewModel::onSendMessage,
-        onSendStroke = viewModel::onSendStroke,
+        onSendStrokes = viewModel::onSendStrokes,
         onClearCanvas = viewModel::onClearCanvas,
         onUndo = viewModel::onUndo,
         onContinueGame = viewModel::onStartNextRound,
@@ -149,7 +150,7 @@ fun GameScreen(
     state: GameUiState,
     onStartGame: () -> Unit,
     onSendMessage: (String) -> Unit,  // for GuessingScreen
-    onSendStroke: (Stroke) -> Unit,  // for DrawingScreen
+    onSendStrokes: (List<Stroke>) -> Unit,  // for DrawingScreen
     onClearCanvas: () -> Unit,  // for DrawingScreen
     onUndo: () -> Unit, // for DrawingScreen
     onContinueGame: () -> Unit,  // for EndOfRound host to continue came after a round
@@ -184,7 +185,7 @@ fun GameScreen(
             )
 
             GamePhase.Drawing -> if (state.isMyTurnToDraw) {
-                DrawingScreen(state, onSendStroke, onClearCanvas, onUndo, modifier, onStubPhase)
+                DrawingScreen(state, onSendStrokes, onClearCanvas, onUndo, modifier)
             } else {
                 GuessingScreen(state, onSendMessage, modifier, onStubPhase)
             }
@@ -410,7 +411,7 @@ private fun GameScreenPreview(state: GameUiState) {
                 state = state,
                 onStartGame = {},
                 onSendMessage = {},
-                onSendStroke = {},
+                onSendStrokes = {},
                 onClearCanvas = {},
                 onUndo = {},
                 onContinueGame = {},

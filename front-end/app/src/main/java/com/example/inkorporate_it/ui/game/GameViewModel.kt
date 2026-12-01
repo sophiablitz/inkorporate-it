@@ -3,6 +3,7 @@ package com.example.inkorporate_it.ui.game
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import it.inkorporate.protocol.Avatar as WireAvatar
+import androidx.ink.strokes.Stroke as InkStroke
 
 /*
  * Holds the game's state and handles what the player does in it.
@@ -115,13 +117,27 @@ class GameViewModel(
         viewModelScope.launch { client.sendChat(trimmed) }
     }
 
+    private fun convertInkStrokeToModelPoints(inputBatch: ImmutableStrokeInputBatch): List<Point> {
+        val input = androidx.ink.strokes.StrokeInput()
+        return List(inputBatch.size) { index ->
+            inputBatch.populate(index, input)
+            Point(input.x, input.y)
+        }
+    }
+
     /**
      * The drawer finished a stroke. Its points must be 0..1 fractions of the canvas
      * (Offset(x / width, y / height)), so every screen size draws it the same.
      */
-    fun onSendStroke(stroke: Stroke) {
+    fun onSendStrokes(strokes: List<InkStroke>) {
         viewModelScope.launch {
-            client.sendStroke(stroke.points.map { Point(it.x, it.y) }, colorToHex(stroke.color), stroke.width)
+            for (stroke in strokes) {
+                client.sendStroke(
+                    points = convertInkStrokeToModelPoints(stroke.inputs),
+                    color = colorToHex(Color(stroke.brush.colorIntArgb)),
+                    width = stroke.brush.size
+                )
+            }
         }
     }
 
@@ -164,7 +180,10 @@ class GameViewModel(
                 // mockup's players, with this phone in Jerry's place (4th).
                 players = if (phase == GamePhase.GameOver) {
                     previewFinalPlayers.map { player ->
-                        if (player.name == "Jerry") player.copy(name = username, avatar = avatar) else player
+                        if (player.name == "Jerry") player.copy(
+                            name = username,
+                            avatar = avatar
+                        ) else player
                     }
                 } else {
                     it.players
@@ -253,13 +272,18 @@ internal fun GameSession.toUiState(): GameUiState {
         round = room.round,
         totalRounds = room.totalRounds,
         strokes = strokes.map { part ->
-            Stroke(
-                points = part.points.map { Offset(it.x, it.y) },
-                color = hexToColor(part.color),
-                width = part.width,
+            createInkStroke(
+                part.points.map { Offset(it.x, it.y) },
+                hexToColor(part.color),
+                part.width
             )
         },
-        chat = chat.map { ChatMessage(sender = if (it.playerId == null) "" else nameOf(it.playerId), text = it.text) },
+        chat = chat.map {
+            ChatMessage(
+                sender = if (it.playerId == null) "" else nameOf(it.playerId),
+                text = it.text
+            )
+        },
         errorMessage = error?.toText(),
     )
 }
@@ -293,7 +317,8 @@ internal fun CloseReason.toText(): String = when (this) {
     CloseReason.UNKNOWN -> "The room closed."
 }
 
-internal fun Avatar.toWire() = WireAvatar(hatId = hatId, eyesId = eyesId, inkColor = colorToHex(inkColor))
+internal fun Avatar.toWire() =
+    WireAvatar(hatId = hatId, eyesId = eyesId, inkColor = colorToHex(inkColor))
 
 /** Color → "#RRGGBB". */
 internal fun colorToHex(color: Color): String = "#%06X".format(color.toArgb() and 0xFFFFFF)
