@@ -90,6 +90,13 @@ fun GameScreen(
     // collectAsStateWithLifecycle stops listening while the app is in the background.
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    // The room closed (the host left or closed it): leave the game. The error toast below
+    // says why. In a LaunchedEffect so it runs once when the phase changes, not on every
+    // redraw: calling onLeave() on each redraw popped Home too and left a white screen.
+    LaunchedEffect(state.phase) {
+        if (state.phase == GamePhase.None) onLeave()
+    }
+
     // Whether the "Leave the game?" dialog is showing. rememberSaveable keeps it open
     // when the phone rotates.
     var showLeaveDialog by rememberSaveable { mutableStateOf(false) }
@@ -199,6 +206,9 @@ fun GameScreen(
                 currentPlayerName = currentPlayerName,
                 onStubPhase = onStubPhase,
             )
+
+            // The room closed and this screen is on its way out, so there's nothing to show.
+            GamePhase.None -> Unit
         }
     }
 }
@@ -316,7 +326,7 @@ private fun TopBar(
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
 
-                GamePhase.GameOver -> Text(text = "", modifier = Modifier.weight(1f))
+                GamePhase.GameOver, GamePhase.None -> Text(text = "", modifier = Modifier.weight(1f))
             }
 
             Spacer(Modifier.width(12.dp))
