@@ -48,3 +48,46 @@ private fun normalizeGuess(guess: String): String =
 /** True when [guess] matches [word] once both are normalized, ignoring capitals and extra spaces. */
 internal fun guessMatches(guess: String, word: String): Boolean =
     normalizeGuess(guess) == normalizeGuess(word)
+
+/**
+ * One turn's guesses: who got the word, in what order, and how fast. Section 3 of the
+ * back-end plan. TurnManager owns one and calls it while holding its own lock, so this
+ * class isn't thread-safe by itself.
+ *
+ * It only keeps score. Sending correct_guess, chat and turn_end is TurnManager's job.
+ */
+class Guessing {
+    /** Correct guessers in the order they got it, with how many seconds each one took. */
+    private val correct = mutableListOf<Pair<String, Int>>()
+
+    /** The ids of everyone who has guessed this turn, first guesser first. */
+    val guessedIds: List<String> get() = correct.map { it.first }
+
+    /** Forget last turn's guesses. */
+    fun startTurn() = correct.clear()
+
+    fun hasGuessed(playerId: String): Boolean = correct.any { it.first == playerId }
+
+    /** Records a correct guess, [secondsTaken] after the turn's timer started. */
+    fun recordCorrect(playerId: String, secondsTaken: Int) {
+        if (!hasGuessed(playerId)) correct += playerId to secondsTaken
+    }
+
+    /**
+     * Everyone's points for this turn, by playerId: each correct guesser by their rank and
+     * time, and the drawer by how many of [guessers] got it and how fast.
+     * Players who didn't guess get nothing, and aren't in the map.
+     */
+    fun turnScores(drawerId: String?, guessers: Int, turnSeconds: Int, playerCount: Int): Map<String, Int> {
+        val scores = LinkedHashMap<String, Int>()
+        correct.forEachIndexed { index, (playerId, seconds) ->
+            scores[playerId] = pointsForGuess(index + 1, seconds, turnSeconds, playerCount)
+        }
+        if (drawerId != null) {
+            // A guesser who got it and then left still counts, so there are never more guessers than players.
+            val totalGuessers = maxOf(guessers, correct.size)
+            scores[drawerId] = pointsForDrawer(correct.map { it.second }, turnSeconds, totalGuessers)
+        }
+        return scores
+    }
+}
