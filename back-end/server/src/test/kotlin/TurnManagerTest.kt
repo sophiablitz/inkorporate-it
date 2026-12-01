@@ -328,6 +328,22 @@ class TurnManagerTest {
 
         game.onLeave(ben.player)
         assertEquals(1, ana.all<ServerMessage.TurnEnd>().size)
+        // 1 of the 2 guessers got it, so the drawer gets half of 250, even though ben left.
+        assertEquals(125, host.last<ServerMessage.TurnEnd>().turnScores["host"])
+    }
+
+    @Test
+    fun `someone who leaves before the drawing starts doesn't count as a guesser`() = runTest {
+        val ben = Phone("ben")
+        val game = game()
+        game.join(ben.player)
+        game.onStartGame(host.player)
+        game.onLeave(ben.player) // while the host is getting ready
+        game.onStartDrawing(host.player)
+        game.onChat(ana.player, "barn")
+
+        // ana was the only guesser, so the drawer gets all 250.
+        assertEquals(250, host.last<ServerMessage.TurnEnd>().turnScores["host"])
     }
 
     @Test

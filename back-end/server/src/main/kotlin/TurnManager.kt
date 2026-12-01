@@ -53,6 +53,12 @@ class TurnManager(
     private var word = ""
     private var turnStartedAt = 0L
 
+    /**
+     * How many guessers there were when the drawing started, for the drawer's score. Counting
+     * at the end would give the drawer more points when a guesser leaves (Nathaniel's review of #249).
+     */
+    private var guessersAtStart = 0
+
     /** Who has drawn in the current round. Players are compared as objects, like in GameRoom. */
     private val drewThisRound = mutableListOf<PlayerConnection>()
     private var wordBank = WordBank(words)
@@ -240,6 +246,7 @@ class TurnManager(
     private fun beginDrawing() {
         phase = RoomPhase.DRAWING
         turnStartedAt = now()
+        guessersAtStart = room.players.count { it !== drawer }
         broadcast(ServerMessage.RoomUpdate(protocolRoom()))
         countDown(settings.turnSeconds) { endTurn() }
     }
@@ -250,8 +257,7 @@ class TurnManager(
      */
     private fun endTurn(drawerLeft: Boolean = false) {
         stopCountdown()
-        val guessers = room.players.count { it !== drawer }
-        val scores = if (drawerLeft) emptyMap() else guessing.turnScores(drawer?.id, guessers, settings.turnSeconds, room.players.size)
+        val scores = if (drawerLeft) emptyMap() else guessing.turnScores(drawer?.id, guessersAtStart, settings.turnSeconds, room.players.size)
         room.players.forEach { it.score += scores[it.id] ?: 0 }
         phase = RoomPhase.TURN_OVER
 
