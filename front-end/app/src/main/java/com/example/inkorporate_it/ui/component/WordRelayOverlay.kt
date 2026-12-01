@@ -1,5 +1,6 @@
 package com.example.inkorporate_it.ui.component
-
+import com.example.inkorporate_it.ui.game.GameUiState
+import com.example.inkorporate_it.ui.game.previewGuesserState
 import android.content.res.Configuration
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -59,18 +60,19 @@ private val CardColor = Color(0xFF424242).copy(alpha = 0.92f)
  * @param word the word to draw. Only used (and only shown) when [isMyTurnToDraw] is true.
  * @param drawerName optional name of the drawer, shown to guessers instead of "The drawer".
  */
+
 @Composable
 fun TurnIntroOverlay(
-    isMyTurnToDraw: Boolean,
-    word: String,
+    state: GameUiState,
     modifier: Modifier = Modifier,
-    drawerName: String? = null,
-    durationSeconds: Int = 2,
+    durationSeconds: Int = 5,
     onFinished: () -> Unit = {}
 ) {
-    if (isMyTurnToDraw) {
+    val drawerName = state.players.firstOrNull { it.isDrawing }?.name
+
+    if (state.isMyTurnToDraw) {
         WordRevealOverlay(
-            word = word,
+            word = state.wordHint,
             modifier = modifier,
             durationSeconds = durationSeconds,
             onFinished = onFinished
@@ -252,19 +254,23 @@ private fun CountdownCard(
 // ---------------------------------------------------------------------------
 
 @Preview(name = "Drawer - Light", showBackground = true)
-@Preview(name = "Drawer - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun WordRevealOverlayPreview() {
     InkorporateitTheme {
-        TurnIntroOverlay(isMyTurnToDraw = true, word = "tree", durationSeconds = 60)
+        TurnIntroOverlay(
+            state = previewGuesserState.copy(isMyTurnToDraw = true, wordHint = "tree"),
+            durationSeconds = 5
+        )
     }
 }
 
 @Preview(name = "Guesser - Light", showBackground = true)
-@Preview(name = "Guesser - Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun DrawerGettingWordOverlayPreview() {
     InkorporateitTheme {
-        TurnIntroOverlay(isMyTurnToDraw = false, word = "", durationSeconds = 60)
+        TurnIntroOverlay(
+            state = previewGuesserState.copy(isMyTurnToDraw = false),
+            durationSeconds = 5
+        )
     }
 }
