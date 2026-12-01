@@ -71,6 +71,10 @@ dependencies {
     implementation(libs.androidx.compose.ui.text)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
+    // Jetpack Ink: draws and renders the strokes on the drawing canvas.
+    implementation(libs.androidx.ink.authoring.compose)
+    implementation(libs.androidx.ink.brush.compose)
+    implementation(libs.androidx.ink.rendering)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     // Ktor's WebSocket client, from the same Ktor catalog the server uses.
     implementation(ktorLibs.client.okhttp)
