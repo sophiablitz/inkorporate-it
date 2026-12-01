@@ -11,13 +11,16 @@ import kotlinx.coroutines.CoroutineScope
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Every game on the server, and the one place that decides where each phone's message goes.
- * It's the "Where each incoming message goes" table in the back-end plan, in code:
+ * Every game on the server, and the one place that decides where each phone's message goes (#89):
  *
  *   create_room, join_room             → RoomRegistry → a new or existing room's TurnManager
  *   leave_room, a disconnect           → TurnManager.onLeave
  *   everything else                    → this phone's room's TurnManager
  *   a game message before joining      → error not_in_room
+ *
+ * This isn't quite the back-end plan's routing table. The plan sends chat straight to Guessing
+ * and drawing messages to CanvasState. Here, every game message goes to the room's TurnManager,
+ * which uses both, so one lock covers the whole game.
  *
  * No game rules live here. Those are in TurnManager, GameRoom, Guessing and CanvasState.
  *
