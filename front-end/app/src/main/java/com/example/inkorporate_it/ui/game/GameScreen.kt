@@ -1,7 +1,6 @@
 package com.example.inkorporate_it.ui.game
 
 import android.content.res.Configuration
-import androidx.ink.strokes.Stroke
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -36,13 +35,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.ink.strokes.Stroke
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.ui.component.LeaveButton
 import com.example.inkorporate_it.ui.component.LeaveGameDialog
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
-import it.inkorporate.protocol.ErrorCode
 
 /*
  * The game: one screen that shows a different composable for each part of the game.

@@ -1,16 +1,8 @@
 package com.example.inkorporate_it.ui.component
-import com.example.inkorporate_it.ui.game.GameUiState
+
 import android.content.res.Configuration
 import android.graphics.Matrix
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,7 +12,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,14 +25,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -53,17 +42,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke as DrawStroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -77,7 +61,6 @@ import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
-import kotlin.math.ceil
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -118,8 +101,8 @@ private val sizeOptions = listOf(
  *
  * The caller owns it and passes it to [DrawingCanvas]. To keep the drawing when the screen
  * rotates, create it inside a ViewModel (a plain `remember { DrawingState() }` is lost on
- * rotation, because the Activity is recreated). A game screen can also read [strokes]
- * directly, for example to send the drawing to other players.
+ * rotation, because the Activity is recreated). A game screen can also read or fill
+ * [strokes] directly, for example with the strokes the server sent.
  */
 @Stable
 class DrawingState(initialSize: Float = 12f) {
@@ -131,7 +114,7 @@ class DrawingState(initialSize: Float = 12f) {
 
     var size by mutableFloatStateOf(initialSize)
 
-    /** Whether the animated color palette is visible. */
+    /** Whether the color dropdown menu is open. */
     var isPaletteVisible by mutableStateOf(false)
 
     fun undo() {
@@ -151,6 +134,7 @@ class DrawingState(initialSize: Float = 12f) {
  * Reusable drawing area built on Jetpack Ink.
  *
  * @param state holds the strokes and tool settings; keep it in a ViewModel to survive rotation.
+ * @param onSendStrokes called with each batch of strokes the user just finished drawing.
  * @param isDrawing true: toolbar is visible and the user can draw. false: toolbar is hidden
  *   and the canvas becomes read-only (finished strokes still show).
  */
@@ -162,7 +146,6 @@ fun DrawingCanvas(
     isDrawing: Boolean = false,
 ) {
     val outline = MaterialTheme.colorScheme.onSurface
-
 
     // Rebuilt only when the color or size changes.
     val brushColor = state.color ?: DefaultInkColor
@@ -179,17 +162,13 @@ fun DrawingCanvas(
 
     Box(modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize()) {
-
             // Toolbar is only available while the user is drawing.
             AnimatedVisibility(
                 visible = isDrawing,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
-                DrawingToolbar(
-                    state = state,
-
-                )
+                DrawingToolbar(state = state)
             }
 
             // The paper stays white in both themes on purpose: ink colors are fixed, and black ink
@@ -214,8 +193,6 @@ fun DrawingCanvas(
                 )
             }
         }
-
-
     }
 }
 
@@ -224,10 +201,7 @@ fun DrawingCanvas(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun DrawingToolbar(
-    state: DrawingState,
-
-) {
+private fun DrawingToolbar(state: DrawingState) {
     val outline = MaterialTheme.colorScheme.onSurface
 
     Surface(
@@ -290,7 +264,7 @@ private fun DrawingToolbar(
                 }
             }
 
-            // Color Button with Dropdown Menu Popup
+            // Color button that opens a dropdown menu of ink colors
             val currentColor = state.color ?: DefaultInkColor
             val colorName = inkColors.firstOrNull { it.color == currentColor }?.name
             Box(
@@ -313,7 +287,7 @@ private fun DrawingToolbar(
                         .border(2.dp, outline, CircleShape)
                 )
 
-                // Anchored Dropdown Menu
+                // Anchored to this button
                 DropdownMenu(
                     expanded = state.isPaletteVisible,
                     onDismissRequest = { state.isPaletteVisible = false },
@@ -357,7 +331,7 @@ private fun DrawingToolbar(
                 }
             }
 
-            // Undo Button
+            // Undo button
             val canUndo = state.strokes.isNotEmpty()
             Box(
                 modifier = Modifier
@@ -380,20 +354,15 @@ private fun DrawingToolbar(
                     color = if (canUndo) outline else outline.copy(alpha = 0.38f)
                 )
             }
-
-
-
         }
     }
 }
-
-
 
 // ---------------------------------------------------------------------------
 // Ink layers
 // ---------------------------------------------------------------------------
 
-/** Dry ink (finished strokes) + wet ink (live drawing) + optional watermark. */
+/** Dry ink (finished strokes) + wet ink (live drawing) + a watermark until the first stroke. */
 @Composable
 private fun InkSurface(
     strokes: List<Stroke>,
@@ -407,7 +376,6 @@ private fun InkSurface(
     val identityMatrix = remember { Matrix() }
 
     Box(modifier = Modifier.fillMaxSize()) {
-
         // Layer 1: finished strokes
         Canvas(modifier = Modifier.fillMaxSize()) {
             val nativeCanvas = drawContext.canvas.nativeCanvas
@@ -432,20 +400,20 @@ private fun InkSurface(
         }
 
         // Watermark: fades out once something has been drawn.
-            Box(modifier = Modifier.align(Alignment.Center)) {
-                AnimatedVisibility(
-                    visible = strokes.isEmpty(),
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    Text(
-                        text = "Inkorporate.it",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp,
-                        color = Color(0xFFD1D5DB).copy(alpha = 0.5f)
-                    )
-                }
+        Box(modifier = Modifier.align(Alignment.Center)) {
+            AnimatedVisibility(
+                visible = strokes.isEmpty(),
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Text(
+                    text = "Inkorporate.it",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                    color = Color(0xFFD1D5DB).copy(alpha = 0.5f)
+                )
+            }
         }
     }
 }
@@ -465,7 +433,6 @@ private fun DrawingCanvasPreview() {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(16.dp),
-
             )
         }
     }

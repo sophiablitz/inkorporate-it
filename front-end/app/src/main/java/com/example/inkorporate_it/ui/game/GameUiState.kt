@@ -2,7 +2,6 @@ package com.example.inkorporate_it.ui.game
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import com.example.inkorporate_it.model.Avatar
 import androidx.ink.brush.Brush
 import androidx.ink.brush.InputToolType
 import androidx.ink.brush.StockBrushes
@@ -10,7 +9,7 @@ import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.ink.strokes.StrokeInput
-
+import com.example.inkorporate_it.model.Avatar
 
 /*
  * Everything GameScreen draws, in one read-only snapshot.
@@ -22,9 +21,10 @@ import androidx.ink.strokes.StrokeInput
  * The fields are already worked out for the screen (isMyTurnToDraw, wordHint),
  * so composables never have to compare player ids or hide the word themselves.
  *
- * GamePlayer, Stroke and ChatMessage are the screen's versions of the shared protocol
- * models (shared/.../protocol/Models.kt). GameViewModel converts between them
- * (GameSession.toUiState() and onSendStroke), so composables never see the protocol.
+ * GamePlayer and ChatMessage are the screen's versions of the shared protocol models
+ * (shared/.../protocol/Models.kt). Strokes are Jetpack Ink strokes, so DrawingCanvas can
+ * draw them as they are. GameViewModel converts between them (GameSession.toUiState() and
+ * onSendStrokes), so composables never see the protocol.
  */
 data class GameUiState(
     val phase: GamePhase = GamePhase.Waiting,
@@ -70,6 +70,7 @@ val previewPlayers = listOf(
     GamePlayer(name = "Ismael", score = 0),
 )
 
+/** An ink stroke through [points], drawn with a marker of this [color] and [width]. */
 fun createInkStroke(
     points: List<Offset>,
     color: Color,

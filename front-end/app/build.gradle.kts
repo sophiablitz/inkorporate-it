@@ -71,7 +71,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.text)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
-    //InkLibrary Implementations
+    // Jetpack Ink: draws and renders the strokes on the drawing canvas.
     implementation(libs.androidx.ink.authoring.compose)
     implementation(libs.androidx.ink.brush.compose)
     implementation(libs.androidx.ink.rendering)
@@ -83,7 +83,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
     testImplementation(libs.junit)
-    implementation(libs.androidx.compose.material.icons.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
