@@ -76,7 +76,12 @@ fun AvatarBlob(
             modifier = Modifier
                 .fillMaxSize()
                 .semantics {
-                    contentDescription = if (showDrawingIcon) "Player avatar, drawing" else "Player avatar"
+                    contentDescription = buildString {
+                        append("Player avatar")
+                        if (showCrown) append(", in first place")
+                        if (showDrawingIcon) append(", drawing")
+                        if (showAsGuessed) append(", guessed the word")
+                    }
                 }
         ) {
             // How many pixels one design unit is. this.size is the Canvas size in pixels.
