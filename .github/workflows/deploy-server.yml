@@ -1,0 +1,52 @@
+# Deploys the game server to Render when server code merges into main (#38).
+# Render can't do this by itself, because our service uses the repo's public URL and Render
+# only auto-deploys from a connected GitHub account. Instead, this calls Render's deploy hook:
+# a secret URL that starts a deploy of main.
+#
+# A green check only means Render accepted the request. Check Render to see if the deploy went live.
+# If the build fails, Render keeps the old server running.
+#
+# To stop automatic deploys, such as before a demo: Actions > Deploy server > ... > Disable workflow.
+name: Deploy server
+
+on:
+  push:
+    branches: [main]
+    # Every deploy ends the games being played, so only deploy when the server could change.
+    # The order matters: the "!" lines skip files matched above them.
+    paths:
+      - "back-end/**"
+      - "shared/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradle/**"
+      - "gradlew"
+      - "!**/*.md"
+      - "!**/src/test/**"
+  # Adds a "Run workflow" button, for deploying without a new merge.
+  workflow_dispatch:
+
+# This job only calls Render, so it doesn't need access to the repo.
+permissions: {}
+
+jobs:
+  deploy:
+    name: Ask Render to deploy
+    runs-on: ubuntu-latest
+    steps:
+      # The tests aren't run again here. PRs have to be up to date and pass them before merging.
+      - name: Call the deploy hook
+        env:
+          # Anyone with this URL can deploy the server, so it's a repo secret. Never print it.
+          # If it leaks, click "Regenerate hook" in Render and update the secret.
+          DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_HOOK_URL" ]; then
+            echo "::error::The RENDER_DEPLOY_HOOK_URL secret is missing."
+            exit 1
+          fi
+          # --fail-with-body fails this step if Render returns an error.
+          curl --silent --show-error --fail-with-body --request POST "$DEPLOY_HOOK_URL"
