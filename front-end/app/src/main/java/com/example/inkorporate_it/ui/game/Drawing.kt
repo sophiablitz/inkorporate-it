@@ -5,29 +5,99 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
+import androidx.ink.strokes.Stroke
+import com.example.inkorporate_it.ui.component.DrawingCanvas
+import com.example.inkorporate_it.ui.component.DrawingState
+import com.example.inkorporate_it.ui.theme.InkorporateitTheme
+
+
+/**
+ * DrawingScreen displays the active drawing interface for the drawer during a game turn.
+ *
+ * @param state Read-only snapshot of current game state (wordHint, players, chat, isMyTurnToDraw).
+ * @param onSendStroke Callback invoked when the user finishes drawing a line/stroke.
+ * @param onClearCanvas Callback invoked when the clear canvas button is pressed.
+ * @param onUndo Callback invoked when the undo button is pressed.
+ * @param modifier Optional layout Modifier passed from GameScreen.
+ */
+
 @Composable
 fun DrawingScreen(
     state: GameUiState,
-    onSendStroke: (Stroke) -> Unit,
+    onSendStroke: (List<Stroke>) -> Unit,
     onClearCanvas: () -> Unit,
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
-    /* STUB: placeholder -- remove once connected*/
-    onStubPhase: (phase: GamePhase, isMyTurnToDraw: Boolean) -> Unit
 ) {
-    GamePlaceholderScreen(
-        title = "Drawing",
-        note = "Your turn to draw. Not built yet.",
-        modifier = modifier,
-        options = listOf(
-            PlaceholderOption("End the round") { onStubPhase(GamePhase.RoundOver, false) },
-        ),
-    )
+    // Local state holder for drawing canvas tools (color, brush size, finished strokes list)
+    val drawingState = remember { DrawingState() }
+
+    // State flag controlling the 5-second turn intro overlay ("Your word to draw is...")
+    var showIntro by rememberSaveable { mutableStateOf(true) }
+
+    // Outer Box container to layer the TurnIntroOverlay on top of the main screen content
+    Box(modifier = modifier.fillMaxSize()) {
+
+        // Main vertical column containing player avatars at top and the canvas below
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp)
+        ) {
+            // Player avatars and live guess chat bubbles row
+            GuessingPlayersCard(
+                players = state.players,
+                chat = state.chat
+            )
+
+            // 12dp spacing between avatar row and drawing surface
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Reusable Jetpack Ink canvas component
+            DrawingCanvas(
+                state = drawingState,
+                onSendStrokes = onSendStroke,
+                // Toolbar shows and touch drawing is enabled when it's my turn & intro is done
+                isDrawing = state.isMyTurnToDraw, // TODO: show word overlay
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        // 5-second countdown overlay shown at the start of each turn
+        /*if (showIntro) {
+            TurnIntroOverlay(
+                state = state,
+                durationSeconds = 5,
+                onFinished = { showIntro = false }
+            )
+        } */
+    }
 }
 
+/**
+ * Preview for Android Studio's design editor.
+ */
 @Preview(showBackground = true)
 @Composable
 fun DrawingScreenPreview() {
-    // uncomment the line below when stub has been removed
-//    InkorporateitTheme { DrawingScreen (previewGuesserState, onSendStroke = {}, onClearCanvas = {} ) }
+    InkorporateitTheme {
+        DrawingScreen(
+            state = previewGuesserState.copy(isMyTurnToDraw = true, wordHint = "TREE"),
+            onSendStroke = {},
+            onClearCanvas = {},
+            onUndo = {}
+        )
+    }
 }

@@ -157,7 +157,7 @@ fun GuessingScreen(
 }
 
 @Composable
-private fun GuessingPlayersCard(
+fun GuessingPlayersCard(
     players: List<GamePlayer>,
     chat: List<ChatMessage>,
     modifier: Modifier = Modifier,

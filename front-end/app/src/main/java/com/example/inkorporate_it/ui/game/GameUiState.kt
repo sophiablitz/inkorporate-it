@@ -3,6 +3,14 @@ package com.example.inkorporate_it.ui.game
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import com.example.inkorporate_it.model.Avatar
+import androidx.ink.brush.Brush
+import androidx.ink.brush.InputToolType
+import androidx.ink.brush.StockBrushes
+import androidx.ink.brush.compose.createWithComposeColor
+import androidx.ink.strokes.MutableStrokeInputBatch
+import androidx.ink.strokes.Stroke
+import androidx.ink.strokes.StrokeInput
+
 
 /*
  * Everything GameScreen draws, in one read-only snapshot.
@@ -49,13 +57,6 @@ data class GamePlayer(
     val pointsThisTurn: Int = 0, // this player's points from the last turn. Each player in the list has their own.
 )
 
-/** One continuous line on the canvas: the points a finger passed through. */
-data class Stroke(
-    val points: List<Offset>,
-    val color: Color,
-    val width: Float = 8f,
-)
-
 /** One line in the chat. */
 data class ChatMessage(
     val sender: String,
@@ -69,9 +70,33 @@ val previewPlayers = listOf(
     GamePlayer(name = "Ismael", score = 0),
 )
 
+fun createInkStroke(
+    points: List<Offset>,
+    color: Color,
+    width: Float = 8f
+): Stroke {
+    val brush = Brush.createWithComposeColor(
+        family = StockBrushes.marker(),
+        color = color,
+        size = width,
+        epsilon = 0.1f,
+    )
+    val inputs = MutableStrokeInputBatch()
+    val reusableInput = StrokeInput()
+    points.forEachIndexed { index, point ->
+        reusableInput.update(
+            toolType = InputToolType.TOUCH,
+            x = point.x,
+            y = point.y,
+            elapsedTimeMillis = index * 16L // arbitrary value. later use real time.
+        )
+    }
+    return Stroke(brush, inputs)
+}
+
 val previewStrokes = listOf(
     // A rough house: walls, then a roof.
-    Stroke(
+    createInkStroke(
         points = listOf(
             Offset(200f, 500f),
             Offset(200f, 300f),
@@ -81,7 +106,7 @@ val previewStrokes = listOf(
         ),
         color = Color(0xFF3B4FE0),
     ),
-    Stroke(
+    createInkStroke(
         points = listOf(Offset(170f, 310f), Offset(350f, 160f), Offset(530f, 310f)),
         color = Color(0xFFA626A2),
         width = 12f,

@@ -1,5 +1,5 @@
 package com.example.inkorporate_it.ui.component
-
+import com.example.inkorporate_it.ui.game.GameUiState
 import android.content.res.Configuration
 import android.graphics.Matrix
 import androidx.compose.animation.AnimatedVisibility
@@ -153,15 +153,13 @@ class DrawingState(initialSize: Float = 12f) {
  * @param state holds the strokes and tool settings; keep it in a ViewModel to survive rotation.
  * @param isDrawing true: toolbar is visible and the user can draw. false: toolbar is hidden
  *   and the canvas becomes read-only (finished strokes still show).
- * @param showClear set false on screens that shouldn't let the user wipe the drawing.
- * @param watermark faint text shown while the canvas is empty; null for none.
  */
 @Composable
 fun DrawingCanvas(
     state: DrawingState,
+    modifier: Modifier = Modifier,
     onSendStrokes: (List<Stroke>) -> Unit = {},
     isDrawing: Boolean = false,
-    modifier: Modifier = Modifier,
 ) {
     val outline = MaterialTheme.colorScheme.onSurface
 
@@ -389,107 +387,7 @@ private fun DrawingToolbar(
     }
 }
 
-// ---------------------------------------------------------------------------
-// Mock Overlay
-// ---------------------------------------------------------------------------
 
-@Composable
-private fun MockRoundOverOverlay(
-    title: String,
-    headline: String,
-    durationSeconds: Int = 3,
-    onFinished: () -> Unit = {}
-) {
-    val currentOnFinished by rememberUpdatedState(onFinished)
-    val progress = remember { Animatable(1f) }
-
-    LaunchedEffect(title, headline, durationSeconds) {
-        progress.snapTo(1f)
-        progress.animateTo(
-            targetValue = 0f,
-            animationSpec = tween(
-                durationMillis = durationSeconds * 1000,
-                easing = LinearEasing
-            )
-        )
-        currentOnFinished()
-    }
-
-    val secondsLeft = ceil(progress.value * durationSeconds).toInt().coerceAtLeast(1)
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {}
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.8f)
-                .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xFF424242).copy(alpha = 0.92f))
-                .padding(horizontal = 20.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White.copy(alpha = 0.85f),
-                textAlign = TextAlign.Center
-            )
-
-            Text(
-                text = headline,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center
-            )
-
-            Box(
-                modifier = Modifier.size(72.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeWidth = 6.dp.toPx()
-                    val inset = strokeWidth / 2
-                    val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
-                    val topLeft = Offset(inset, inset)
-
-                    drawArc(
-                        color = Color.White.copy(alpha = 0.25f),
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = DrawStroke(width = strokeWidth)
-                    )
-                    drawArc(
-                        color = Color.White,
-                        startAngle = -90f,
-                        sweepAngle = 360f * progress.value,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = DrawStroke(width = strokeWidth, cap = StrokeCap.Round)
-                    )
-                }
-                Text(
-                    text = secondsLeft.toString(),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            }
-        }
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Ink layers
