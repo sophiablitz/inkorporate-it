@@ -3,6 +3,7 @@ package com.example.inkorporate_it.ui.component
 import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,24 +36,27 @@ import androidx.compose.ui.unit.dp
 import com.example.inkorporate_it.R
 import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
+import com.example.inkorporate_it.ui.theme.guessedGreenDark
+import com.example.inkorporate_it.ui.theme.guessedGreenLight
 import com.example.inkorporate_it.ui.theme.onSurfaceLight
 import com.example.inkorporate_it.ui.theme.surfaceContainerLowestLight
 
-/*
-- A player's ink blob. Shared: Home shows it big, and the Lobby/game screens show it small.
+/**
+ * A player's ink blob. Shared: Home shows it big, and the Lobby/game screens show it small.
  *
-- The blob is drawn on a Canvas from the design's 200 x 200 drawing. Every number
-- below is in those design units; scale() stretches them to the real size, so the
-- blob looks the same at 220dp on Home and at 48dp in the Lobby.
-- The face is the same for everyone; only avatar.inkColor changes.
-- Hats and eye styles (hatId, eyesId) are still placeholders and aren't drawn.
+ * The blob is drawn on a Canvas from the design's 200 x 200 drawing. Every number
+ * below is in those design units; scale() stretches them to the real size, so the
+ * blob looks the same at 220dp on Home and at 48dp in the Lobby.
+ * The face is the same for everyone; only avatar.inkColor changes.
+ * Hats and eye styles (hatId, eyesId) are still placeholders and aren't drawn.
  *
-- - size: how big the blob is (width and height)
-- - showCrown: draws a crown above the blob (used for 1st place on Drawing/Guessing screens)
-- - showAsGuessed: turns the blob's border green once the player has guessed (Drawing/Guessing screens)
-- - showDrawingIcon: shows a solid pencil filled with Material 3 secondary color and a theme-adaptive outline on top of the blob when the player is drawing (Drawing/Guessing screens)
-- - onEdit: if given, an "Edit" button appears at the bottom right.
--   Leave it out (null) where editing isn't allowed, like the Lobby.
+ * - size: how big the blob is (width and height)
+ * - showCrown: draws a crown above the blob (used for 1st place on Drawing/Guessing screens)
+ * - showAsGuessed: turns the blob's border green once the player has guessed (Drawing/Guessing screens)
+ * - showDrawingIcon: shows a solid pencil filled with Material 3 secondary color and a
+ *   theme-adaptive outline on top of the blob when the player is drawing (Drawing/Guessing screens)
+ * - onEdit: if given, an "Edit" button appears at the bottom right.
+ *   Leave it out (null) where editing isn't allowed, like the Lobby.
  */
 @Composable
 fun AvatarBlob(
@@ -68,6 +72,7 @@ fun AvatarBlob(
     val outline = MaterialTheme.colorScheme.onBackground
     val crownColor = MaterialTheme.colorScheme.secondaryContainer
     val pencilColor = MaterialTheme.colorScheme.primary
+    val guessedColor = if (isSystemInDarkTheme()) guessedGreenDark else guessedGreenLight
 
     // Box stacks its children on top of each other: the blob, then any Edit button.
     Box(modifier = modifier.size(size)) {
@@ -91,6 +96,7 @@ fun AvatarBlob(
                 drawBlob(
                     inkColor = avatar.inkColor,
                     outline = outline,
+                    guessedColor = guessedColor,
                     showAsGuessed = showAsGuessed,
                 )
                 if (showCrown) {
@@ -175,17 +181,15 @@ private val SolidPencilPath: Path = Path().apply {
     close()
 }
 
-private val GuessedGreen = Color(0xFF00E676)
-
 // The face uses the LIGHT theme's white and ink on purpose: eyes stay white with
 // dark pupils in dark mode too, like a drawing. (The theme's onBackground turns
 // light in dark mode, which would make light pupils on white eyes.)
 private val EyeWhite = surfaceContainerLowestLight
 private val FaceInk = onSurfaceLight
 
-/*
-- Draws a solid pencil filled with Material 3 secondary color and stroked with
-- black (light mode) / white (dark mode) on top of the bottom-right of the blob.
+/**
+ * Draws a solid pencil filled with Material 3 secondary color and stroked with
+ * black (light mode) / white (dark mode) on top of the bottom-right of the blob.
  */
 private fun DrawScope.drawPencil(fill: Color, outline: Color) {
     translate(left = 166f, top = 162f) {
@@ -200,13 +204,14 @@ private fun DrawScope.drawPencil(fill: Color, outline: Color) {
     }
 }
 
-/*
-- Draws the blob in design units (0 to 200). Called inside scale(), so
-- all positions and line widths grow and shrink with the blob's size.
+/**
+ * Draws the blob in design units (0 to 200). Called inside scale(), so
+ * all positions and line widths grow and shrink with the blob's size.
  */
 private fun DrawScope.drawBlob(
     inkColor: Color,
     outline: Color,
+    guessedColor: Color,
     showAsGuessed: Boolean = false,
 ) {
     // 1. Shadow: the same shape, 7 units lower, filled with the outline color.
@@ -219,21 +224,21 @@ private fun DrawScope.drawBlob(
     drawPath(BlobPath, color = inkColor)
     drawPath(
         path = BlobPath,
-        color = if (showAsGuessed) GuessedGreen else outline,
+        color = if (showAsGuessed) guessedColor else outline,
         style = Stroke(width = if (showAsGuessed) 8f else 4f),
     )
 
-    // 2. Eyes: white circles (radius 16) with a 3-unit outline.
+    // 3. Eyes: white circles (radius 16) with a 3-unit outline.
     for (eyeCenter in listOf(Offset(72f, 92f), Offset(128f, 92f))) {
         drawCircle(EyeWhite, radius = 16f, center = eyeCenter)
         drawCircle(FaceInk, radius = 16f, center = eyeCenter, style = Stroke(width = 3f))
     }
 
-    // 3. Pupils: dark circles (radius 7), a little right of and below each eye's center.
+    // 4. Pupils: dark circles (radius 7), a little right of and below each eye's center.
     drawCircle(FaceInk, radius = 7f, center = Offset(76f, 95f))
     drawCircle(FaceInk, radius = 7f, center = Offset(132f, 95f))
 
-    // 4. Mouth: a 4-unit line with round ends, not filled in.
+    // 5. Mouth: a 4-unit line with round ends, not filled in.
     drawPath(MouthPath, color = FaceInk, style = Stroke(width = 4f, cap = StrokeCap.Round))
 }
 
@@ -253,23 +258,23 @@ private fun DrawScope.drawCrown(fill: Color, outline: Color) {
 }
 
 // dynamicColor = false so the preview shows the team's colors, not wallpaper colors.
-@Preview(showBackground = true, name = "Light, without Edit")
+@Preview(showBackground = true, name = "Light, with Edit")
 @Composable
 fun AvatarBlobPreview() {
     InkorporateitTheme(dynamicColor = false) {
-        AvatarBlob(avatar = Avatar(), onEdit = null)
+        AvatarBlob(avatar = Avatar(), onEdit = {})
     }
 }
 
 @Preview(
     showBackground = true,
     uiMode = Configuration.UI_MODE_NIGHT_YES,
-    name = "Dark, without Edit"
+    name = "Dark, with Edit"
 )
 @Composable
 fun AvatarBlobDarkPreview() {
     InkorporateitTheme(dynamicColor = false) {
-        AvatarBlob(avatar = Avatar(), onEdit = null)
+        AvatarBlob(avatar = Avatar(), onEdit = {})
     }
 }
 
