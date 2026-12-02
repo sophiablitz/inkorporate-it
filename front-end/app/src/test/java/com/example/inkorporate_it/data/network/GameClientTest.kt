@@ -1,0 +1,146 @@
+package com.example.inkorporate_it.data.network
+
+import it.inkorporate.protocol.Avatar
+import it.inkorporate.protocol.ClientMessage
+import it.inkorporate.protocol.ErrorCode
+import it.inkorporate.protocol.MAX_POINTS_PER_PART
+import it.inkorporate.protocol.Player
+import it.inkorporate.protocol.Point
+import it.inkorporate.protocol.Room
+import it.inkorporate.protocol.RoomPhase
+import it.inkorporate.protocol.ServerMessage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * GameClient on a FakeGameSocket: the menu and the state are the real code, the test
+ * plays the server with plain messages. Dispatchers.Unconfined handles each server
+ * message as soon as it's sent. Adapted from Sophia's GameClientTest.
+ */
+class GameClientTest {
+
+    private val socket = FakeGameSocket()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    private val client = GameClient(socket, scope)
+
+    private val drawing = Room(
+        code = "012345",
+        phase = RoomPhase.DRAWING,
+        hostId = "p1",
+        players = listOf(Player("p1", "Jorge"), Player("p2", "Jerry")),
+        drawerId = "p1",
+    )
+
+    @After
+    fun tearDown() = scope.cancel()
+
+    @Test
+    fun createRoomConnectsAndSendsCreateRoom() = runBlocking {
+        assertTrue(client.createRoom("Jorge", Avatar()))
+        assertEquals(1, socket.connectCalls)
+        assertEquals(listOf(ClientMessage.CreateRoom("Jorge", Avatar())), socket.sent)
+    }
+
+    @Test
+    fun everyServerMessageReachesTheState() = runBlocking {
+        socket.serverSends(ServerMessage.RoomJoined("p1", drawing))
+        socket.serverSends(ServerMessage.TurnStart(drawing.copy(phase = RoomPhase.GETTING_READY), "barn"))
+        assertEquals("barn", client.state.value.word)
+        assertEquals("p1", client.state.value.myPlayerId)
+    }
+
+    @Test
+    fun theDrawersStrokeShowsRightAwayWithTheNextId() = runBlocking {
+        socket.serverSends(ServerMessage.RoomJoined("p1", drawing))
+        client.sendStroke(listOf(Point(0.5f, 0.5f)), "#E5484D", 8f)
+        client.sendStroke(listOf(Point(0.6f, 0.6f)), "#E5484D", 8f)
+
+        assertEquals(listOf(1, 2), client.state.value.strokes.map { it.strokeId })
+        val sent = socket.sent.filterIsInstance<ClientMessage.Stroke>().map { it.part.strokeId }
+        assertEquals(listOf(1, 2), sent)
+    }
+
+    @Test
+    fun aLongStrokeIsSentInPartsTheServerAccepts() = runBlocking {
+        val points = List(MAX_POINTS_PER_PART * 2 + 50) { Point(it / 1_000f, 0.5f) }
+        client.sendStroke(points, "#000000", 8f)
+
+        val parts = socket.sent.filterIsInstance<ClientMessage.Stroke>().map { it.part }
+        assertEquals(listOf(MAX_POINTS_PER_PART, MAX_POINTS_PER_PART, 50), parts.map { it.points.size })
+        assertEquals(listOf(1, 1, 1), parts.map { it.strokeId })             // one stroke
+        assertEquals(listOf(false, false, true), parts.map { it.done })      // only the last part ends it
+        assertEquals(points, parts.flatMap { it.points })                    // nothing lost or reordered
+        assertEquals(points, client.state.value.strokes.single().points)     // and one stroke on this phone
+    }
+
+    @Test
+    fun anUndoWaitsForEveryPartOfTheStrokeBeforeIt() = runBlocking {
+        // Each send pauses first, like a real network, so the undo gets a chance to cut in.
+        val slowSocket = object : GameSocket by socket {
+            override suspend fun send(message: ClientMessage): Boolean {
+                yield()
+                return socket.send(message)
+            }
+        }
+        val slowClient = GameClient(slowSocket, scope)
+        val stroke = launch { slowClient.sendStroke(List(MAX_POINTS_PER_PART * 2) { Point(0.5f, 0.5f) }, "#000000", 8f) }
+        val undo = launch { slowClient.undo() }
+        joinAll(stroke, undo)
+
+        assertEquals(3, socket.sent.size) // two parts, then the undo
+        assertEquals(ClientMessage.Undo, socket.sent.last())
+    }
+
+    @Test
+    fun aStrokeWithNoPointsIsNotSent() = runBlocking {
+        client.sendStroke(emptyList(), "#000000", 8f)
+        assertTrue(socket.sent.isEmpty())
+        assertTrue(client.state.value.strokes.isEmpty())
+    }
+
+    @Test
+    fun undoAndClearChangeTheDrawersCanvasToo() = runBlocking {
+        client.sendStroke(listOf(Point(0.5f, 0.5f)), "#000000", 8f)
+        client.sendStroke(listOf(Point(0.6f, 0.6f)), "#000000", 8f)
+        client.undo()
+        assertEquals(1, client.state.value.strokes.size)
+        client.clearCanvas()
+        assertTrue(client.state.value.strokes.isEmpty())
+        assertEquals(ClientMessage.ClearCanvas, socket.sent.last())
+    }
+
+    @Test
+    fun startDrawingSendsItsMessage() = runBlocking {
+        client.startDrawing()
+        assertEquals(listOf(ClientMessage.StartDrawing), socket.sent)
+    }
+
+    @Test
+    fun anUnreadableMessageIsAnErrorButNeverReplacesAnother() = runBlocking {
+        socket.unreadable.emit(Unit)
+        assertEquals(GameError.UnreadableMessage, client.state.value.error)
+
+        socket.serverSends(ServerMessage.ErrorMessage(ErrorCode.ROOM_FULL, "That room is full."))
+        socket.unreadable.emit(Unit)
+        assertEquals(GameError.FromServer(ErrorCode.ROOM_FULL, "That room is full."), client.state.value.error)
+    }
+
+    @Test
+    fun leaveRoomSendsLeaveRoomAndForgetsTheGame() = runBlocking {
+        socket.serverSends(ServerMessage.RoomJoined("p1", drawing))
+        client.leaveRoom()
+        assertEquals(ClientMessage.LeaveRoom, socket.sent.single())
+        assertNull(client.state.value.room)
+    }
+}

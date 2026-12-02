@@ -67,13 +67,20 @@ class GameRoom(
     // only one of them in at a time.
 
     /**
-     * Add [player] to the end of the room, unless it's full. Returns false when
-     * the room already has [MAX_PLAYERS], so join_room can send ROOM_FULL (#81).
-     * The "is it full?" check and the add happen inside the same lock. If they
-     * didn't, two phones could both see 7 players, both get in, and make 9.
+     * Add [player] to the end of the room, unless it's full or closed. Returns
+     * false when the room already has [MAX_PLAYERS] (#81), or when it has
+     * already closed. Without the closed check, a phone that found the room just
+     * before the last player left could join after it was removed from the
+     * registry, and end up in a room nobody else can find.
+     *
+     * The checks and the add happen inside the same lock. If they didn't, two
+     * phones could both see 7 players, both get in, and make 9.
+     *
+     * TODO: when join_room arrives (#80), it needs to tell "full" (ROOM_FULL)
+     * apart from "closed" (ROOM_NOT_FOUND). A Boolean can't say which one.
      */
     fun addPlayer(player: PlayerConnection): Boolean = synchronized(this) {
-        if (joined.size >= MAX_PLAYERS) false else joined.add(player)
+        if (closed || joined.size >= MAX_PLAYERS) false else joined.add(player)
     }
 
     /**

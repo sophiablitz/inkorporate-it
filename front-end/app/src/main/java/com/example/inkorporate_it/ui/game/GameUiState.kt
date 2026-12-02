@@ -14,9 +14,9 @@ import com.example.inkorporate_it.model.Avatar
  * The fields are already worked out for the screen (isMyTurnToDraw, wordHint),
  * so composables never have to compare player ids or hide the word themselves.
  *
- * NOT FINAL: GamePlayer, Stroke and ChatMessage are UI-side placeholders.
- * The shared protocol models (shared/.../protocol/Models.kt) are still empty;
- * once they exist, GameViewModel converts them into these types.
+ * GamePlayer, Stroke and ChatMessage are the screen's versions of the shared protocol
+ * models (shared/.../protocol/Models.kt). GameViewModel converts between them
+ * (GameSession.toUiState() and onSendStroke), so composables never see the protocol.
  */
 data class GameUiState(
     val phase: GamePhase = GamePhase.Waiting,
@@ -31,6 +31,8 @@ data class GameUiState(
     val strokes: List<Stroke> = emptyList(),
     val chat: List<ChatMessage> = emptyList(),
     val errorMessage: String? = null,
+    val isJoining: Boolean = false,          // true until the server answers create_room or join_room
+    val joinFailedMessage: String? = null,  // set when creating or joining failed: leave the game and show it on Home
 )
 
 /** Where the game is. Most of the screen stays the same in every phase. */
@@ -44,6 +46,7 @@ data class GamePlayer(
     val isHost: Boolean = false,
     val isDrawing: Boolean = false,
     val hasGuessed: Boolean = false,
+    val pointsThisTurn: Int = 0, // this player's points from the last turn. Each player in the list has their own.
 )
 
 /** One continuous line on the canvas: the points a finger passed through. */
