@@ -47,11 +47,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.inkorporate_it.ui.component.AvatarBlob
-import com.example.inkorporate_it.ui.game.GameComponents.GuessChatBubble
 import com.example.inkorporate_it.ui.component.DrawingCanvas
 import com.example.inkorporate_it.ui.component.DrawingState
-import com.example.inkorporate_it.ui.component.GuessChatBubble
-import com.example.inkorporate_it.ui.component.PlayerEntry
+import com.example.inkorporate_it.ui.game.gameComponents.GuessChatBubble
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
