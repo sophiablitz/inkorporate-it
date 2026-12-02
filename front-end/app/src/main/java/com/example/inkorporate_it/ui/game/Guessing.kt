@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.inkorporate_it.ui.component.DrawingCanvas
+import com.example.inkorporate_it.ui.component.DrawingState
 import com.example.inkorporate_it.ui.component.GuessChatBubble
 import com.example.inkorporate_it.ui.component.InkButton
 import com.example.inkorporate_it.ui.component.InkTextField
@@ -58,8 +61,16 @@ fun GuessingScreen(
     state: GameUiState,
     onSendMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onStubPhase: (phase: GamePhase, isMyTurnToDraw: Boolean) -> Unit,
 ) {
+    // Holds the strokes the canvas draws. Guessers can't draw, so it only shows the server's.
+    val drawingState = remember { DrawingState() }
+    // state.strokes is the whole drawing so far, so replace the list rather than add to it.
+    // Adding would copy every stroke again each time the screen redraws (every timer tick).
+    LaunchedEffect(state.strokes) {
+        drawingState.strokes.clear()
+        drawingState.strokes.addAll(state.strokes)
+    }
+
     // Scoped strictly to GuessingScreen: applies ADJUST_NOTHING on entry
     // and restores the original softInputMode in onDispose when leaving this screen.
     val view = LocalView.current
@@ -97,14 +108,12 @@ fun GuessingScreen(
             // Players list positioned below the info bar with a theme-adaptive border
             GuessingPlayersCard(players = state.players, chat = state.chat)
 
-            // TODO: Insert teammate's live DrawingCanvas here once merged
-            GamePlaceholderScreen(
-                title = "Guessing",
-                note = "Your turn to Guess. No canvas yet",
-                modifier = modifier,
-                options = listOf(
-                    PlaceholderOption("End the round") { onStubPhase(GamePhase.RoundOver, false) },
-                ),
+            DrawingCanvas(
+                state = drawingState,
+                onSendStrokes = {},
+                // Toolbar shows and touch drawing is enabled when it's my turn & intro is done
+                isDrawing = state.isMyTurnToDraw, // TODO: show word overlay
+                modifier = Modifier.weight(1f)
             )
         }
 
@@ -155,7 +164,7 @@ fun GuessingScreen(
 }
 
 @Composable
-private fun GuessingPlayersCard(
+fun GuessingPlayersCard(
     players: List<GamePlayer>,
     chat: List<ChatMessage>,
     modifier: Modifier = Modifier,
@@ -208,7 +217,11 @@ private fun GuessingPlayersCard(
 }
 
 @Preview(showBackground = true, name = "Guessing - Light")
-@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "Guessing - Dark")
+@Preview(
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+    name = "Guessing - Dark"
+)
 @Composable
 fun GuessingScreenPreview() {
     InkorporateitTheme(dynamicColor = false) {
@@ -216,7 +229,6 @@ fun GuessingScreenPreview() {
             GuessingScreen(
                 state = previewGuesserState.copy(secondsLeft = 80, totalRounds = 3),
                 onSendMessage = {},
-                onStubPhase = { _, _ -> },
             )
         }
     }

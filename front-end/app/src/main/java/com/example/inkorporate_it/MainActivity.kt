@@ -125,10 +125,14 @@ class MainActivity : ComponentActivity() {
                                 gameCode = route.code,
                                 username = username,
                                 avatar = avatar,
-                                onLeave = { navController.popBackStack() },
+                                // Back to Home, never past it. Leaving can be asked for twice
+                                // (the Leave dialog, then the room closing), and a plain
+                                // popBackStack() the second time would pop Home and leave a
+                                // white screen.
+                                onLeave = { navController.popBackStack<AppRoute.Home>(inclusive = false) },
                                 onJoinFailed = { message ->
                                     joinError = message
-                                    navController.popBackStack()
+                                    navController.popBackStack<AppRoute.Home>(inclusive = false)
                                 },
                             )
                         }
