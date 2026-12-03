@@ -68,9 +68,8 @@ import com.example.inkorporate_it.ui.theme.InkorporateitTheme
  * - Ties: players with the same score keep their list order and still get different places.
  * - Fewer than 8 players: missing podium places stay empty, the list just has fewer rows.
  * - This phone's player on the podium gets no "You" pill (only rows 4 to 8 have it).
- *
- * - currentPlayerName: this phone's name, to highlight its row. Matched by name because
- *   players have no id yet, so two players with the same name both get highlighted.
+ *   The "You" row is the player with isMe, so two players with the same name never
+ *   both get it (#259).
  */
 @Composable
 fun EndOfGameScreen(
@@ -78,7 +77,6 @@ fun EndOfGameScreen(
     onCloseRoom: () -> Unit,
     onGoToLobby: () -> Unit,
     modifier: Modifier = Modifier,
-    currentPlayerName: String = "",
     /* STUB: placeholder -- remove once connected*/
     onStubPhase: (phase: GamePhase, isMyTurnToDraw: Boolean) -> Unit
 ) {
@@ -125,7 +123,6 @@ fun EndOfGameScreen(
             )
             OtherPlayers(
                 players = others,
-                currentPlayerName = currentPlayerName,
                 textScale = textScale,
                 modifier = Modifier
                     .weight(32f)
@@ -262,7 +259,6 @@ private fun Podium(players: List<GamePlayer>, textScale: Float, modifier: Modifi
 @Composable
 private fun OtherPlayers(
     players: List<GamePlayer>,
-    currentPlayerName: String,
     textScale: Float,
     modifier: Modifier = Modifier,
 ) {
@@ -277,7 +273,7 @@ private fun OtherPlayers(
                     score = player.score,
                     avatar = player.avatar,
                     rowHeight = rowHeight,
-                    isMe = player.name == currentPlayerName,
+                    isMe = player.isMe,
                     textScale = textScale,
                 )
             }
@@ -422,7 +418,7 @@ val previewFinalPlayers = listOf(
     GamePlayer(name = "Mia", score = 1240, avatar = Avatar(inkColor = Color(0xFFF06BA8))),   // pink
     GamePlayer(name = "Sam", score = 980, avatar = Avatar(inkColor = Color(0xFFE5484D))),    // red
     GamePlayer(name = "Leo", score = 870, avatar = Avatar(inkColor = Color(0xFF3DBE7A))),    // green
-    GamePlayer(name = "Jerry", score = 640, avatar = Avatar(inkColor = Color(0xFF3B4FE0))),  // indigo
+    GamePlayer(name = "Jerry", score = 640, avatar = Avatar(inkColor = Color(0xFF3B4FE0)), isMe = true),  // indigo, and "you"
     GamePlayer(name = "Ava", score = 520, avatar = Avatar(inkColor = Color(0xFFF5883A))),    // orange
     GamePlayer(name = "Noah", score = 410, avatar = Avatar(inkColor = Color(0xFF2BB5C9))),   // teal
     GamePlayer(name = "Zoe", score = 300, avatar = Avatar(inkColor = Color(0xFF8A4FE0))),    // violet
@@ -462,7 +458,6 @@ private fun EndOfGamePreview() {
                 state = GameUiState(phase = GamePhase.GameOver, players = previewFinalPlayers),
                 onCloseRoom = {},
                 onGoToLobby = {},
-                currentPlayerName = "Jerry",
                 onStubPhase = { _, _ -> },
             )
         }
