@@ -56,7 +56,8 @@ import kotlinx.coroutines.launch
  *   results), so every screen can show how long is left.
  * - hurryTimer(): brings whatever is counting down (looking at the word, drawing, the
  *   results) to its last second. For trying screens out, so a placeholder button can
- *   skip a wait. It isn't part of the protocol, and the real server has nothing like it.
+ *   skip a wait. Only skipping the results is part of the protocol (skip_results); the
+ *   real server can't hurry the other steps.
  *
  * Not a real server: one room, no checks for who's allowed, no other phones. The real
  * game rules are in back-end/server's TurnManager.
@@ -135,7 +136,8 @@ class StubServerSocket(
             ClientMessage.StartDrawing -> if (room?.phase == RoomPhase.GETTING_READY && room?.drawerId == ME) beginDrawing()
             is ClientMessage.Chat -> chat(message.text.trim())
             ClientMessage.ReturnToLobby -> backToLobby()
-            ClientMessage.SkipResults -> Unit // a later commit makes the stub skip the results too
+            // Like the real server: the host, while the results show, drops them to 1 second.
+            ClientMessage.SkipResults -> if (room?.phase == RoomPhase.TURN_OVER && room?.hostId == ME) hurryTimer()
 
             ClientMessage.LeaveRoom -> closeRoom(CloseReason.HOST_LEFT)
             ClientMessage.CloseRoom -> closeRoom(CloseReason.HOST_CLOSED)
