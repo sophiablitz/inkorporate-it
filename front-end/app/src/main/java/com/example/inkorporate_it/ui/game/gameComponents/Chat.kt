@@ -1,4 +1,4 @@
-﻿package com.example.inkorporate_it.ui.game.gameComponents
+package com.example.inkorporate_it.ui.game.gameComponents
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas

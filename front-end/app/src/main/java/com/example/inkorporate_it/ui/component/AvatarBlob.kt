@@ -45,20 +45,20 @@ import com.example.inkorporate_it.ui.theme.onSurfaceLight
 import com.example.inkorporate_it.ui.theme.surfaceContainerLowestLight
 
 /*
-- A player's ink blob. Shared: Home shows it big, and the Lobby/game screens show it small.
+ * A player's ink blob. Shared: Home shows it big, and the Lobby/game screens show it small.
  *
-- The blob is drawn on a Canvas from the design's 200 x 200 drawing. Every number
-- below is in those design units; scale() stretches them to the real size, so the
-- blob looks the same at 220dp on Home and at 48dp in the Lobby.
-- The face is the same for everyone; only avatar.inkColor changes.
-- Hats and eye styles (hatId, eyesId) are still placeholders and aren't drawn.
+ * The blob is drawn on a Canvas from the design's 200 x 200 drawing. Every number
+ * below is in those design units; scale() stretches them to the real size, so the
+ * blob looks the same at 220dp on Home and at 48dp in the Lobby.
+ * The face is the same for everyone; only avatar.inkColor changes.
+ * Hats and eye styles (hatId, eyesId) are still placeholders and aren't drawn.
  *
-- - size: how big the blob is (width and height)
-- - onEdit: if given, an "Edit" button appears at the bottom right.
--   Leave it out (null) where editing isn't allowed, like the Lobby.
-- - showCrown: true for the 1st-place leader during the game; draws a yellow crown.
-- - showAsGuessed: true when this player guessed the word; highlights their outline in green.
-- - showDrawingIcon: true when this player is currently drawing; shows a pencil at bottom-right.
+ * - size: how big the blob is (width and height)
+ * - onEdit: if given, an "Edit" button appears at the bottom right.
+ *   Leave it out (null) where editing isn't allowed, like the Lobby.
+ * - showCrown: true for the 1st-place leader during the game; draws a yellow crown.
+ * - showAsGuessed: true when this player guessed the word; highlights their outline in green.
+ * - showDrawingIcon: true when this player is currently drawing; shows a pencil at bottom-right.
  */
 @Composable
 fun AvatarBlob(
@@ -178,13 +178,13 @@ private val EyeWhite = surfaceContainerLowestLight
 private val FaceInk = onSurfaceLight
 
 /*
-- Draws the blob in design units (0 to 200). Called inside scale(), so
-- all positions and line widths grow and shrink with the blob's size.
+ * Draws the blob in design units (0 to 200). Called inside scale(), so
+ * all positions and line widths grow and shrink with the blob's size.
  */
 private fun DrawScope.drawBlob(inkColor: Color, outlineColor: Color, outlineWidth: Float) {
     // 1. Shadow: the same shape, 7 units lower, filled with the outline color.
     translate(top = 7f) {
-        drawPath(BlobPath, color = outlineColor, style = Stroke(width = outlineWidth))
+        drawPath(BlobPath, color = outlineColor)
     }
 
     // 2. The blob: filled with the player's ink color, then a 4-unit outline on top.
@@ -206,8 +206,8 @@ private fun DrawScope.drawBlob(inkColor: Color, outlineColor: Color, outlineWidt
 }
 
 /*
-- Draws the 1st-place crown scaled 1.5x around its center and nudged up-left
-- so it reads clearly above the head even at 44dp–48dp.
+ * Draws the 1st-place crown scaled 1.5x around its center and nudged up-left
+ * so it reads clearly above the head even at 44dp–48dp.
  */
 private fun DrawScope.drawCrown(fill: Color, outline: Color) {
     translate(left = -4f, top = -4f) {
@@ -223,7 +223,7 @@ private fun DrawScope.drawCrown(fill: Color, outline: Color) {
 }
 
 /*
-- Draws a solid pencil indicator on top of the blob at the bottom-right.
+ * Draws a solid pencil indicator on top of the blob at the bottom-right.
  */
 private fun DrawScope.drawDrawingPencil(fill: Color, outline: Color) {
     drawPath(SolidPencilPath, color = fill)

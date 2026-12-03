@@ -18,20 +18,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.ui.game.GamePlayer
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 @Composable
-fun PlayerEntry(player: GamePlayer, modifier: Modifier = Modifier) {
+fun PlayerEntry(
+    player: GamePlayer,
+    modifier: Modifier = Modifier,
+    avatarSize: Dp = 48.dp,
+    showCrown: Boolean = false,
+    showAsGuessed: Boolean = false,
+    showDrawingIcon: Boolean = false,
+) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // No onEdit = no Edit button
-        AvatarBlob(avatar = player.avatar, size = 48.dp)
+        AvatarBlob(
+            avatar = player.avatar,
+            size = avatarSize,
+            showCrown = showCrown,
+            showAsGuessed = showAsGuessed,
+            showDrawingIcon = showDrawingIcon,
+        )
         Text(
             text = player.name,
             style = MaterialTheme.typography.bodyMedium,
