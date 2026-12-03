@@ -2,6 +2,7 @@ package com.example.inkorporate_it.ui.component
 
 import android.content.res.Configuration
 import android.graphics.Matrix
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -18,15 +19,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +61,7 @@ import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
+import com.example.inkorporate_it.R
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 // ---------------------------------------------------------------------------
@@ -137,6 +139,8 @@ class DrawingState(initialSize: Float = 12f) {
  * @param onSendStrokes called with each batch of strokes the user just finished drawing.
  * @param isDrawing true: toolbar is visible and the user can draw. false: toolbar is hidden
  *   and the canvas becomes read-only (finished strokes still show).
+ * @param onUndo called after Undo removes the newest stroke from [state].
+ * @param onClear called after Clear empties [state].
  */
 @Composable
 fun DrawingCanvas(
@@ -144,6 +148,8 @@ fun DrawingCanvas(
     modifier: Modifier = Modifier,
     onSendStrokes: (List<Stroke>) -> Unit = {},
     isDrawing: Boolean = false,
+    onUndo: () -> Unit = {},
+    onClear: () -> Unit = {},
 ) {
     val outline = MaterialTheme.colorScheme.onSurface
 
@@ -168,7 +174,7 @@ fun DrawingCanvas(
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
-                DrawingToolbar(state = state)
+                DrawingToolbar(state = state, onUndo = onUndo, onClear = onClear)
             }
 
             // The paper stays white in both themes on purpose: ink colors are fixed, and black ink
@@ -201,7 +207,7 @@ fun DrawingCanvas(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun DrawingToolbar(state: DrawingState) {
+private fun DrawingToolbar(state: DrawingState, onUndo: () -> Unit, onClear: () -> Unit) {
     val outline = MaterialTheme.colorScheme.onSurface
 
     Surface(
@@ -331,30 +337,37 @@ private fun DrawingToolbar(state: DrawingState) {
                 }
             }
 
-            // Undo button
-            val canUndo = state.strokes.isNotEmpty()
-            Box(
-                modifier = Modifier
-                    .heightIn(min = MinTouchTarget)
-                    .widthIn(min = MinTouchTarget)
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(
-                        enabled = canUndo,
-                        role = Role.Button,
-                        onClickLabel = "Undo last stroke",
-                        onClick = state::undo
-                    )
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Undo",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (canUndo) outline else outline.copy(alpha = 0.38f)
-                )
-            }
+            // Undo and Clear change this phone's canvas, then tell everyone else's.
+            val hasStrokes = state.strokes.isNotEmpty()
+            ToolbarIconButton(R.drawable.ic_undo, "Undo", "Undo last stroke", hasStrokes) { state.undo(); onUndo() }
+            ToolbarIconButton(R.drawable.ic_clear, "Clear", "Clear the canvas", hasStrokes) { state.clear(); onClear() }
         }
+    }
+}
+
+/** An icon-only toolbar button, greyed out when it can't be used. [name] is what TalkBack reads. */
+@Composable
+private fun ToolbarIconButton(
+    @DrawableRes icon: Int,
+    name: String,
+    clickLabel: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val outline = MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = Modifier
+            .size(MinTouchTarget)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = clickLabel, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = name,
+            modifier = Modifier.size(28.dp),
+            tint = if (enabled) outline else outline.copy(alpha = 0.38f)
+        )
     }
 }
 
