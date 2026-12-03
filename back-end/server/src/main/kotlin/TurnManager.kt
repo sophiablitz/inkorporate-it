@@ -79,6 +79,9 @@ class TurnManager(
      */
     private var countdownId = 0
 
+    /** What the last time_left said, so skip_results knows if there's anything left to skip. */
+    private var secondsLeft = 0
+
     /**
      * True once the room has closed. The server then forgets this game.
      * @Volatile, because GameServer reads it from other phones' threads without the lock.
@@ -155,6 +158,19 @@ class TurnManager(
         if (by !== drawer) return fail(by, ErrorCode.NOT_DRAWER, "Only the drawer can start drawing.")
         if (phase != RoomPhase.GETTING_READY) return fail(by, ErrorCode.WRONG_PHASE, "The turn has already started.")
         beginDrawing()
+    }
+
+    /**
+     * Host only, while a turn's results show: the End of Round screen's Continue button (#282).
+     * The results drop to their last second, then the next turn starts the usual way. With only
+     * 1 second left, there's nothing to skip, so it does nothing.
+     */
+    @Synchronized
+    fun onSkipResults(by: PlayerConnection) {
+        if (!room.isHost(by)) return fail(by, ErrorCode.NOT_HOST, "Only the host can skip the results.")
+        if (phase != RoomPhase.TURN_OVER) return fail(by, ErrorCode.WRONG_PHASE, "There are no results to skip.")
+        if (secondsLeft <= 1) return
+        countDown(1) { startNextTurn() }
     }
 
     /** Host only, after the game: back to the lobby with scores at 0. */
@@ -304,6 +320,7 @@ class TurnManager(
     private fun countDown(seconds: Int, done: () -> Unit) {
         stopCountdown()
         val id = countdownId
+        this.secondsLeft = seconds
         broadcast(ServerMessage.TimeLeft(seconds))
         timer = scope.launch {
             for (secondsLeft in seconds - 1 downTo 0) {
@@ -317,6 +334,7 @@ class TurnManager(
     @Synchronized
     private fun tick(id: Int, secondsLeft: Int, done: () -> Unit) {
         if (id != countdownId) return // replaced or stopped while this tick waited for the lock
+        this.secondsLeft = secondsLeft
         broadcast(ServerMessage.TimeLeft(secondsLeft))
         if (secondsLeft == 0) done()
     }

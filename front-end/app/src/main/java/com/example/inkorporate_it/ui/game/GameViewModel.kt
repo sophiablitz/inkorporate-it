@@ -98,8 +98,13 @@ class GameViewModel(
         viewModelScope.launch { client.startDrawing() }
     }
 
-    /** Does nothing: the next turn starts by itself. Remove it once GameScreen stops passing it on. */
-    fun onStartNextRound() = Unit
+    /**
+     * The host's Continue button on the End of Round screen (#282): skip the rest of the
+     * results. The next turn starts a second later. If nobody taps it, it starts on its own.
+     */
+    fun onStartNextRound() {
+        viewModelScope.launch { client.skipResults() }
+    }
 
     /** The host's call to return to the lobby to start a new game. */
     fun onGoToLobby() {
@@ -244,7 +249,8 @@ internal fun GameSession.toUiState(): GameUiState {
     return GameUiState(
         phase = when (room.phase) {
             RoomPhase.LOBBY -> GamePhase.Waiting
-            RoomPhase.GETTING_READY, RoomPhase.DRAWING -> GamePhase.Drawing
+            RoomPhase.GETTING_READY -> GamePhase.GettingReady
+            RoomPhase.DRAWING -> GamePhase.Drawing
             RoomPhase.TURN_OVER -> GamePhase.RoundOver // shown after every turn
             RoomPhase.GAME_OVER -> GamePhase.GameOver
         },
@@ -263,6 +269,8 @@ internal fun GameSession.toUiState(): GameUiState {
                 isDrawing = player.playerId == room.drawerId,
                 hasGuessed = player.playerId in room.guessedIds,
                 pointsThisTurn = turnScores[player.playerId] ?: 0,
+                id = player.playerId,
+                isMe = player.playerId == myPlayerId,
             )
         },
         isMyTurnToDraw = isMyTurnToDraw,
@@ -277,7 +285,13 @@ internal fun GameSession.toUiState(): GameUiState {
                 part.width
             )
         },
-        chat = chat.map { ChatMessage(sender = if (it.playerId == null) "" else nameOf(it.playerId), text = it.text) },
+        chat = chat.map {
+            ChatMessage(
+                sender = if (it.playerId == null) "" else nameOf(it.playerId),
+                text = it.text,
+                senderId = it.playerId,
+            )
+        },
         errorMessage = error?.toText(),
     )
 }

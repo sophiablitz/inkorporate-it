@@ -2,6 +2,7 @@ package com.example.inkorporate_it.ui.component
 
 import android.content.res.Configuration
 import android.graphics.Matrix
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -18,15 +19,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,12 +43,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
@@ -60,6 +61,7 @@ import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
+import com.example.inkorporate_it.R
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 // ---------------------------------------------------------------------------
@@ -73,12 +75,28 @@ private val MinTouchTarget = 48.dp
 private data class InkColor(val color: Color, val name: String)
 
 private val inkColors = listOf(
-    InkColor(Color(0xFF1C1A24), "Black"),
-    InkColor(Color(0xFF451FCF), "Purple"),
+    // First row
+    InkColor(Color(0xFF000000), "Black"),
+    InkColor(Color(0xFF7B4A2A), "Brown"),
     InkColor(Color(0xFFBA1A1A), "Red"),
+    InkColor(Color(0xFFF07A1A), "Orange"),
+    InkColor(Color(0xFFF5C518), "Yellow"),
+    // Second row
+    InkColor(Color(0xFFFFFFFF), "White"),
+    InkColor(Color(0xFF8A8A8A), "Gray"),
     InkColor(Color(0xFF007A5A), "Green"),
     InkColor(Color(0xFF2B6CB0), "Blue"),
+    InkColor(Color(0xFF451FCF), "Purple"),
 )
+
+/** How many rows the color menu's grid has. */
+private const val PaletteRows = 2
+
+/** Space on each side of the color grid, inside the menu. */
+private val PalettePadding = 8.dp
+
+/** The color menu's width: a row of swatch touch targets plus the padding on both sides. */
+private val PaletteWidth = MinTouchTarget * (inkColors.size / PaletteRows) + PalettePadding * 2
 
 /** Brush color used until the user picks one, so they can still draw right away. */
 private val DefaultInkColor = inkColors.first().color
@@ -137,6 +155,8 @@ class DrawingState(initialSize: Float = 12f) {
  * @param onSendStrokes called with each batch of strokes the user just finished drawing.
  * @param isDrawing true: toolbar is visible and the user can draw. false: toolbar is hidden
  *   and the canvas becomes read-only (finished strokes still show).
+ * @param onUndo called after Undo removes the newest stroke from [state].
+ * @param onClear called after Clear empties [state].
  */
 @Composable
 fun DrawingCanvas(
@@ -144,6 +164,8 @@ fun DrawingCanvas(
     modifier: Modifier = Modifier,
     onSendStrokes: (List<Stroke>) -> Unit = {},
     isDrawing: Boolean = false,
+    onUndo: () -> Unit = {},
+    onClear: () -> Unit = {},
 ) {
     val outline = MaterialTheme.colorScheme.onSurface
 
@@ -168,7 +190,7 @@ fun DrawingCanvas(
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
-                DrawingToolbar(state = state)
+                DrawingToolbar(state = state, onUndo = onUndo, onClear = onClear)
             }
 
             // The paper stays white in both themes on purpose: ink colors are fixed, and black ink
@@ -201,7 +223,7 @@ fun DrawingCanvas(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun DrawingToolbar(state: DrawingState) {
+private fun DrawingToolbar(state: DrawingState, onUndo: () -> Unit, onClear: () -> Unit) {
     val outline = MaterialTheme.colorScheme.onSurface
 
     Surface(
@@ -287,74 +309,98 @@ private fun DrawingToolbar(state: DrawingState) {
                         .border(2.dp, outline, CircleShape)
                 )
 
-                // Anchored to this button
+                // Anchored to this button, centered below it
                 DropdownMenu(
                     expanded = state.isPaletteVisible,
                     onDismissRequest = { state.isPaletteVisible = false },
+                    offset = DpOffset(x = (MinTouchTarget - PaletteWidth) / 2, y = 0.dp),
                     shape = RoundedCornerShape(16.dp),
                     containerColor = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(2.dp, outline)
                 ) {
-                    inkColors.forEach { ink ->
-                        val selected = currentColor == ink.color
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
+                    // Swatches only, in a grid of PaletteRows rows. The color name stays
+                    // as each swatch's TalkBack label.
+                    Column(modifier = Modifier.padding(horizontal = PalettePadding)) {
+                        inkColors.chunked(inkColors.size / PaletteRows).forEach { row ->
+                            Row {
+                                row.forEach { ink ->
+                                    val selected = currentColor == ink.color
                                     Box(
                                         modifier = Modifier
-                                            .size(24.dp)
+                                            .size(MinTouchTarget)
                                             .clip(CircleShape)
-                                            .background(ink.color)
-                                            .border(
-                                                width = if (selected) 2.dp else 1.dp,
-                                                color = if (selected) MaterialTheme.colorScheme.primary else outline,
-                                                shape = CircleShape
+                                            .selectable(selected = selected, role = Role.RadioButton) {
+                                                state.color = ink.color
+                                                state.isPaletteVisible = false
+                                            }
+                                            .semantics { contentDescription = ink.name },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        // The selected swatch gets a ring with a gap around it,
+                                        // so the ring never blends into the swatch's own color.
+                                        if (selected) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(44.dp)
+                                                    .border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
                                             )
-                                    )
-                                    Text(
-                                        text = ink.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .background(ink.color)
+                                                .border(1.dp, outline, CircleShape)
+                                        )
+                                    }
                                 }
-                            },
-                            onClick = {
-                                state.color = ink.color
-                                state.isPaletteVisible = false
                             }
-                        )
+                        }
                     }
                 }
             }
 
-            // Undo button
-            val canUndo = state.strokes.isNotEmpty()
-            Box(
-                modifier = Modifier
-                    .heightIn(min = MinTouchTarget)
-                    .widthIn(min = MinTouchTarget)
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(
-                        enabled = canUndo,
-                        role = Role.Button,
-                        onClickLabel = "Undo last stroke",
-                        onClick = state::undo
-                    )
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Undo",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (canUndo) outline else outline.copy(alpha = 0.38f)
-                )
-            }
+            // Undo and Clear change this phone's canvas, then tell everyone else's.
+            val hasStrokes = state.strokes.isNotEmpty()
+            ToolbarIconButton(
+                icon = R.drawable.ic_undo,
+                name = "Undo",
+                clickLabel = "Undo last stroke",
+                enabled = hasStrokes,
+            ) { state.undo(); onUndo() }
+            ToolbarIconButton(
+                icon = R.drawable.ic_clear,
+                name = "Clear",
+                clickLabel = "Clear the canvas",
+                enabled = hasStrokes,
+            ) { state.clear(); onClear() }
         }
+    }
+}
+
+/** An icon-only toolbar button, greyed out when it can't be used. [name] is what TalkBack reads. */
+@Composable
+private fun ToolbarIconButton(
+    @DrawableRes icon: Int,
+    name: String,
+    clickLabel: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val outline = MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = Modifier
+            .size(MinTouchTarget)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = clickLabel, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = name,
+            modifier = Modifier.size(28.dp),
+            tint = if (enabled) outline else outline.copy(alpha = 0.38f)
+        )
     }
 }
 

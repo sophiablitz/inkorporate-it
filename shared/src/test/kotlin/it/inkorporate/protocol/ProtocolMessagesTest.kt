@@ -75,6 +75,7 @@ class ProtocolMessagesTest {
             ClientMessage.ClearCanvas,
             ClientMessage.Chat("barn"),
             ClientMessage.ReturnToLobby,
+            ClientMessage.SkipResults,
         )
         messages.forEach { assertEquals(it, decodeClient(encodeClient(it))) }
     }

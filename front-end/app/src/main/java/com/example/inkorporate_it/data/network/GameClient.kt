@@ -101,6 +101,12 @@ class GameClient(
     /** Host only, after the game ends: everyone back to the lobby. */
     suspend fun returnToLobby() = send(ClientMessage.ReturnToLobby)
 
+    /**
+     * Host only, while a turn's results show: the results drop to 1 second (time_left 1),
+     * then the next turn starts as usual. Answer: time_left, or an error for anyone else.
+     */
+    suspend fun skipResults() = send(ClientMessage.SkipResults)
+
     // --- During a turn ---
 
     /** A chat message. Guesses are chat messages: the server checks them against the word. */
