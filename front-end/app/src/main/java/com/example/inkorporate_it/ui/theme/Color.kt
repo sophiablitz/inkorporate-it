@@ -217,6 +217,9 @@ val surfaceContainerLowDarkHighContrast = Color(0xFF201E28)
 val surfaceContainerDarkHighContrast = Color(0xFF312F39)
 val surfaceContainerHighDarkHighContrast = Color(0xFF3C3A45)
 val surfaceContainerHighestDarkHighContrast = Color(0xFF484550)
+// The outline for players who guessed the word. Our theme doesn't have a green.
+val guessedGreenLight = Color(0xFF2E9E4F)
+val guessedGreenDark = Color(0xFF00E676)
 
 
 

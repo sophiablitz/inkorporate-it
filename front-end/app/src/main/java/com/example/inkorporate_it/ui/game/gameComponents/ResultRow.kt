@@ -1,4 +1,4 @@
-package com.example.inkorporate_it.ui.component
+﻿package com.example.inkorporate_it.ui.game.gameComponents
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.inkorporate_it.model.Avatar
+import com.example.inkorporate_it.ui.component.AvatarBlob
+import com.example.inkorporate_it.ui.component.hardShadow
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 /*
@@ -93,7 +95,7 @@ fun ResultRow(
                 style = textStyle,
                 color = textColor,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis, // long names end in "…"
+                overflow = TextOverflow.Ellipsis, // long names end in "ΓÇª"
             )
             if (isMe) YouPill(textScale)
         }
