@@ -1,0 +1,202 @@
+<!doctype html>
+<!--
+  diagram-code page template. Copy this file to the output folder, then:
+  - Replace every {{PLACEHOLDER}}.
+  - Copy the DIAGRAM BLOCK once per diagram. Give each copy its own id
+    (d1, d2, ...) in BOTH data-src and the <script id>.
+  - Paste Mermaid source inside the <script type="text/plain"> as-is (no HTML
+    escaping needed there). Escape < > & in every other placeholder.
+  - Delete the LEGEND block when no diagram marks added/modified/removed.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  :root {
+    --bg: #f7f6f2; --surface: #ffffff; --text: #1d2127; --muted: #5d6470;
+    --border: #dcdfe4; --code-bg: #f1f2f4; --accent: #3651c9;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #131519; --surface: #1b1e23; --text: #e6e8eb; --muted: #9ba2ac;
+      --border: #2f343b; --code-bg: #22262c; --accent: #93a6ff;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #131519; --surface: #1b1e23; --text: #e6e8eb; --muted: #9ba2ac;
+    --border: #2f343b; --code-bg: #22262c; --accent: #93a6ff;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 16px 56px; }
+  header { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 0 0 6px; }
+  .meta, .notes { color: var(--muted); margin: 0; }
+  .notes { margin-bottom: 12px; }
+  button {
+    font: inherit; color: var(--text); background: var(--surface);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  section.diagram, section.legend {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 16px; margin: 20px 0;
+  }
+  .canvas { overflow-x: auto; padding: 8px 0; }
+  .canvas svg { display: block; margin: 0 auto; }
+  .error { color: #b42318; white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--accent); }
+  pre, code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  pre { background: var(--code-bg); border-radius: 8px; padding: 12px; overflow-x: auto; margin: 8px 0 0; }
+  ul.evidence { margin: 8px 0 0; padding-left: 20px; }
+  ul.evidence li { margin: 2px 0; }
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .swatch { border-radius: 6px; padding: 4px 10px; border: 1.5px solid; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>{{TITLE}}</h1>
+      <p class="meta">{{SCOPE_LINE}}</p>
+    </div>
+    <button id="theme-toggle" type="button">Theme: auto</button>
+  </header>
+
+  <!-- DIAGRAM BLOCK (copy once per diagram) -->
+  <section class="diagram">
+    <h2>{{DIAGRAM_TITLE}}</h2>
+    <p class="notes">{{DIAGRAM_NOTES}}</p>
+    <div class="canvas" data-src="d1"></div>
+<script type="text/plain" id="d1">
+{{MERMAID_SOURCE}}
+</script>
+    <details>
+      <summary>Evidence (where each arrow is in the code)</summary>
+      <ul class="evidence">
+        {{EVIDENCE_ITEMS}}
+      </ul>
+    </details>
+    <details>
+      <summary>Mermaid source</summary>
+      <button type="button" class="copy" data-src="d1">Copy</button>
+      <pre class="source" data-src="d1"></pre>
+    </details>
+  </section>
+  <!-- END DIAGRAM BLOCK -->
+
+  <!-- LEGEND (delete when nothing is marked added/modified/removed) -->
+  <section class="legend">
+    <h2>Legend</h2>
+    <div class="swatches">
+      <span class="swatch" style="background:#d9f2e3;border-color:#1f7a45;color:#0b2e1a">added</span>
+      <span class="swatch" style="background:#fdf0d5;border-color:#a86b00;color:#3a2600">modified</span>
+      <span class="swatch" style="background:#fbe0e0;border-color:#b42318;color:#3d0a0a;border-style:dashed">removed</span>
+      <span class="swatch" style="background:#eef0f3;border-color:#8a919c;color:#2a2f36">context (unchanged)</span>
+    </div>
+  </section>
+  <!-- END LEGEND -->
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+  (function () {
+    var root = document.documentElement;
+    var media = window.matchMedia('(prefers-color-scheme: dark)');
+    var modes = ['auto', 'light', 'dark'];
+    var mode = 'auto';
+    try { mode = localStorage.getItem('diagram-code-theme') || 'auto'; } catch (e) {}
+    var renderCount = 0;
+
+    function sourceOf(id) {
+      var el = document.getElementById(id);
+      return el ? el.textContent.trim() : '';
+    }
+
+    function isDark() {
+      if (mode === 'dark') return true;
+      if (mode === 'light') return false;
+      return media.matches;
+    }
+
+    function applyMode() {
+      if (mode === 'auto') root.removeAttribute('data-theme');
+      else root.setAttribute('data-theme', mode);
+      document.getElementById('theme-toggle').textContent = 'Theme: ' + mode;
+    }
+
+    async function renderAll() {
+      if (!window.mermaid) {
+        document.querySelectorAll('.canvas').forEach(function (c) {
+          c.innerHTML = '<p class="error">Could not load Mermaid from cdn.jsdelivr.net. ' +
+            'Check the internet connection, or paste the source into https://mermaid.live</p>';
+        });
+        return;
+      }
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        theme: isDark() ? 'dark' : 'default',
+        // Natural size + horizontal scroll, so wide diagrams stay readable on narrow screens.
+        flowchart: { htmlLabels: true, curve: 'basis', useMaxWidth: false },
+        sequence: { mirrorActors: false, useMaxWidth: false },
+        class: { useMaxWidth: false },
+        state: { useMaxWidth: false }
+      });
+      var canvases = document.querySelectorAll('.canvas');
+      for (var i = 0; i < canvases.length; i++) {
+        var c = canvases[i];
+        var src = sourceOf(c.dataset.src);
+        try {
+          renderCount++;
+          var out = await mermaid.render('m-' + c.dataset.src + '-' + renderCount, src);
+          c.innerHTML = out.svg;
+        } catch (err) {
+          c.innerHTML = '';
+          var p = document.createElement('p');
+          p.className = 'error';
+          p.textContent = 'Mermaid could not draw this diagram:\n' + (err && err.message ? err.message : err);
+          c.appendChild(p);
+        }
+      }
+    }
+
+    document.querySelectorAll('pre.source').forEach(function (pre) {
+      pre.textContent = sourceOf(pre.dataset.src);
+    });
+    document.querySelectorAll('button.copy').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var text = sourceOf(b.dataset.src);
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(text).then(function () {
+            b.textContent = 'Copied';
+            setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+          });
+        }
+      });
+    });
+    document.getElementById('theme-toggle').addEventListener('click', function () {
+      mode = modes[(modes.indexOf(mode) + 1) % modes.length];
+      try { localStorage.setItem('diagram-code-theme', mode); } catch (e) {}
+      applyMode();
+      renderAll();
+    });
+    media.addEventListener('change', function () { if (mode === 'auto') renderAll(); });
+
+    applyMode();
+    renderAll();
+  })();
+</script>
+</body>
+</html>

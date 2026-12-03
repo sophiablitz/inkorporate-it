@@ -24,13 +24,14 @@ class InkorporateApp : Application() {
 
     companion object {
         /**
-         * true: play against StubServerSocket, a pretend server inside the app, for
-         * building screens without the server. From Sophia's stub-server-socket branch.
-         * false: connect to the real server (run it with ./gradlew :server:run).
+         * false: connect to the real server, which can play whole games since #249. It's
+         * the one on Render, or your own computer's with server.local=true (see README.md).
+         * true: play alone against StubServerSocket's bots, a pretend server inside the app,
+         * for building screens. From Sophia's stub-server-socket branch.
          *
-         * true for now: the real server doesn't play the game yet. Flip it once the
-         * server's game code lands (TurnManager and the /ws routing).
+         * Use true only on your own computer, and don't commit it: everyone's app would
+         * stop connecting to the real server.
          */
-        const val USE_STUB_SERVER = true
+        const val USE_STUB_SERVER = false
     }
 }

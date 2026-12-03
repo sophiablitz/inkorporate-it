@@ -35,13 +35,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.ink.strokes.Stroke
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.ui.component.LeaveButton
 import com.example.inkorporate_it.ui.component.LeaveGameDialog
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
-import it.inkorporate.protocol.ErrorCode
 
 /*
  * The game: one screen that shows a different composable for each part of the game.
@@ -90,6 +90,13 @@ fun GameScreen(
     // collectAsStateWithLifecycle stops listening while the app is in the background.
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    // The room closed (the host left or closed it): leave the game. The error toast below
+    // says why. In a LaunchedEffect so it runs once when the phase changes, not on every
+    // redraw: calling onLeave() on each redraw popped Home too and left a white screen.
+    LaunchedEffect(state.phase) {
+        if (state.phase == GamePhase.None) onLeave()
+    }
+
     // Whether the "Leave the game?" dialog is showing. rememberSaveable keeps it open
     // when the phone rotates.
     var showLeaveDialog by rememberSaveable { mutableStateOf(false) }
@@ -131,7 +138,7 @@ fun GameScreen(
         state = state,
         onStartGame = viewModel::onStartGame,
         onSendMessage = viewModel::onSendMessage,
-        onSendStroke = viewModel::onSendStroke,
+        onSendStrokes = viewModel::onSendStrokes,
         onClearCanvas = viewModel::onClearCanvas,
         onUndo = viewModel::onUndo,
         onContinueGame = viewModel::onStartNextRound,
@@ -149,7 +156,7 @@ fun GameScreen(
     state: GameUiState,
     onStartGame: () -> Unit,
     onSendMessage: (String) -> Unit,  // for GuessingScreen
-    onSendStroke: (Stroke) -> Unit,  // for DrawingScreen
+    onSendStrokes: (List<Stroke>) -> Unit,  // for DrawingScreen
     onClearCanvas: () -> Unit,  // for DrawingScreen
     onUndo: () -> Unit, // for DrawingScreen
     onContinueGame: () -> Unit,  // for EndOfRound host to continue came after a round
@@ -184,9 +191,9 @@ fun GameScreen(
             )
 
             GamePhase.Drawing -> if (state.isMyTurnToDraw) {
-                DrawingScreen(state, onSendStroke, onClearCanvas, onUndo, modifier, onStubPhase)
+                DrawingScreen(state, onSendStrokes, onClearCanvas, onUndo, modifier)
             } else {
-                GuessingScreen(state, onSendMessage, modifier, onStubPhase)
+                GuessingScreen(state, onSendMessage, modifier)
             }
 
             GamePhase.RoundOver -> EndOfRoundScreen(state, onContinueGame, modifier, onStubPhase)
@@ -199,6 +206,9 @@ fun GameScreen(
                 currentPlayerName = currentPlayerName,
                 onStubPhase = onStubPhase,
             )
+
+            // The room closed and this screen is on its way out, so there's nothing to show.
+            GamePhase.None -> Unit
         }
     }
 }
@@ -316,7 +326,7 @@ private fun TopBar(
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
 
-                GamePhase.GameOver -> Text(text = "", modifier = Modifier.weight(1f))
+                GamePhase.GameOver, GamePhase.None -> Text(text = "", modifier = Modifier.weight(1f))
             }
 
             Spacer(Modifier.width(12.dp))
@@ -410,7 +420,7 @@ private fun GameScreenPreview(state: GameUiState) {
                 state = state,
                 onStartGame = {},
                 onSendMessage = {},
-                onSendStroke = {},
+                onSendStrokes = {},
                 onClearCanvas = {},
                 onUndo = {},
                 onContinueGame = {},
