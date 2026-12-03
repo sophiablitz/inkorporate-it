@@ -167,7 +167,7 @@ class DrawingState(initialSize: Float = 12f, initialStrokes: List<Stroke> = empt
 /**
  * Reusable drawing area built on Jetpack Ink.
  *
- * @param state holds the strokes and tool settings; keep it in a ViewModel to survive rotation.
+ * @param state holds the strokes and tool settings; see [DrawingState] for keeping it through rotation.
  * @param onSendStrokes called with each batch of strokes the user just finished drawing.
  * @param isDrawing true: toolbar is visible and the user can draw. false: toolbar is hidden
  *   and the canvas becomes read-only (finished strokes still show).
