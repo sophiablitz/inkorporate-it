@@ -1,4 +1,4 @@
-package com.example.inkorporate_it.ui.game.GameComponents
+﻿package com.example.inkorporate_it.ui.game.gameComponents
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -95,7 +95,7 @@ fun ResultRow(
                 style = textStyle,
                 color = textColor,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis, // long names end in "…"
+                overflow = TextOverflow.Ellipsis, // long names end in "ΓÇª"
             )
             if (isMe) YouPill(textScale)
         }
