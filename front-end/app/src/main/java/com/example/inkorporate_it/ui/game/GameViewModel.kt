@@ -244,7 +244,8 @@ internal fun GameSession.toUiState(): GameUiState {
     return GameUiState(
         phase = when (room.phase) {
             RoomPhase.LOBBY -> GamePhase.Waiting
-            RoomPhase.GETTING_READY, RoomPhase.DRAWING -> GamePhase.Drawing
+            RoomPhase.GETTING_READY -> GamePhase.GettingReady
+            RoomPhase.DRAWING -> GamePhase.Drawing
             RoomPhase.TURN_OVER -> GamePhase.RoundOver // shown after every turn
             RoomPhase.GAME_OVER -> GamePhase.GameOver
         },

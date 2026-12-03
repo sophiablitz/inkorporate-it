@@ -27,6 +27,8 @@ import com.example.inkorporate_it.ui.theme.InkorporateitTheme
  * @param onSendStroke Called with the strokes the user just finished drawing.
  * @param onClearCanvas Not used yet: DrawingCanvas has no Clear button.
  * @param onUndo Not used yet: DrawingCanvas's Undo only removes the stroke on this phone.
+ * @param onStartDrawing Call when the drawer taps Start on the getting-ready overlay
+ *   (state.phase == GamePhase.GettingReady). The server then moves everyone to Drawing.
  * @param modifier Optional layout Modifier passed from GameScreen.
  */
 @Composable
@@ -35,6 +37,7 @@ fun DrawingScreen(
     onSendStroke: (List<Stroke>) -> Unit,
     onClearCanvas: () -> Unit,
     onUndo: () -> Unit,
+    onStartDrawing: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Local state holder for drawing canvas tools (color, brush size, finished strokes list)
@@ -92,7 +95,8 @@ fun DrawingScreenPreview() {
             state = previewGuesserState.copy(isMyTurnToDraw = true, wordHint = "TREE"),
             onSendStroke = {},
             onClearCanvas = {},
-            onUndo = {}
+            onUndo = {},
+            onStartDrawing = {},
         )
     }
 }
