@@ -1,6 +1,7 @@
 package com.example.inkorporate_it.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -42,3 +43,30 @@ val AppTypography = Typography(
     labelMedium = baseline.labelMedium.copy(fontFamily = bodyFontFamily),
     labelSmall = baseline.labelSmall.copy(fontFamily = bodyFontFamily),
 )
+
+/*
+ * The theme's text styles, all one step bolder (SemiBold).
+ * Sniglet has no SemiBold file, so Android draws Regular a bit thicker ("fake bold").
+ * Use: MaterialTheme(typography = MaterialTheme.typography.bolder()) { ... }
+ */
+fun Typography.bolder(): Typography {
+    // copy() keeps size and font, and only changes the weight.
+    fun TextStyle.semiBold() = copy(fontWeight = FontWeight.SemiBold)
+    return Typography(
+        displayLarge = displayLarge.semiBold(),
+        displayMedium = displayMedium.semiBold(),
+        displaySmall = displaySmall.semiBold(),
+        headlineLarge = headlineLarge.semiBold(),
+        headlineMedium = headlineMedium.semiBold(),
+        headlineSmall = headlineSmall.semiBold(),
+        titleLarge = titleLarge.semiBold(),
+        titleMedium = titleMedium.semiBold(),
+        titleSmall = titleSmall.semiBold(),
+        bodyLarge = bodyLarge.semiBold(),
+        bodyMedium = bodyMedium.semiBold(),
+        bodySmall = bodySmall.semiBold(),
+        labelLarge = labelLarge.semiBold(),
+        labelMedium = labelMedium.semiBold(),
+        labelSmall = labelSmall.semiBold()
+    )
+}
