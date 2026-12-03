@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.ink.strokes.Stroke
 import com.example.inkorporate_it.ui.component.DrawingCanvas
 import com.example.inkorporate_it.ui.component.DrawingState
+import com.example.inkorporate_it.ui.game.component.DrawerTurnOverlay
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 /**
@@ -60,6 +61,7 @@ fun DrawingScreen(
             // 12dp spacing between avatar row and drawing surface
             Spacer(modifier = Modifier.height(12.dp))
 
+
             // Reusable Jetpack Ink canvas component
             DrawingCanvas(
                 state = drawingState,
@@ -71,15 +73,16 @@ fun DrawingScreen(
                 modifier = Modifier.weight(1f)
             )
         }
-
-        // 5-second countdown overlay shown at the start of each turn
-        /*if (showIntro) {
-            TurnIntroOverlay(
-                state = state,
+        // Overlay floats on top for 5 seconds, then dismisses
+        if (showIntro) {
+            DrawerTurnOverlay(
+                word = state.wordHint,
                 durationSeconds = 5,
                 onFinished = { showIntro = false }
             )
-        } */
+        }
+
+
     }
 }
 
