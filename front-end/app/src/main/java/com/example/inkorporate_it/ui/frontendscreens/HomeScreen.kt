@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.example.inkorporate_it.R
 import com.example.inkorporate_it.model.Avatar
-import com.example.inkorporate_it.ui.component.AvatarBlob
+import com.example.inkorporate_it.ui.component.EditableAvatarBlob
 import com.example.inkorporate_it.ui.component.InkButton
 import com.example.inkorporate_it.ui.component.InkTextField
 import com.example.inkorporate_it.ui.component.dotGrid
@@ -71,9 +71,10 @@ import com.example.inkorporate_it.ui.theme.extraBoldFontFamily
  * on... functions. Navigation is UNDECIDED, so the caller wires these later.
  *
  * - username / onUsernameChange: the player's name, and how to save a new one
- * - avatar / onAvatarChange: the player's blob, and how to save a new one
+ * - avatar / onAvatarChange: the player's blob, and how to save a new blob color
  * - joinError: text to show under the code field when joining failed (null = no error)
  * - onSettings, onCreateGame, onFreeDraw: button taps
+ *   (Edit on the blob opens the color sheet inside EditableAvatarBlob; color picks call onAvatarChange.)
  * - onJoinGame: Join tapped with a complete 6-digit code
  * - onJoinCodeChange: the player edited the code (MainActivity clears joinError then)
  */
@@ -191,7 +192,7 @@ fun HomeScreen(
                 }
 
                 // 2. Avatar (the rest, 35% normally): the biggest square that fits, so the blob
-                // grows and shrinks with the screen. Edit is Sophia's placeholder for now (see AvatarBlob).
+                // grows and shrinks with the screen. Edit opens the blob color sheet.
                 BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
@@ -201,12 +202,12 @@ fun HomeScreen(
                     // min(): the smaller of this section's width and height.
                     // Minus 16dp so the blob's shadow and the Edit pill stay inside the section.
                     val blobSize = (min(maxWidth, maxHeight) - 16.dp).coerceAtLeast(0.dp)
-                    // A tiny blob (keyboard open) has no room for the Edit pill, so leave it out
-                    // (null = no Edit button). It comes back when the keyboard closes.
-                    AvatarBlob(
+                    // A tiny blob (keyboard open) hides its Edit pill; EditableAvatarBlob checks that.
+                    EditableAvatarBlob(
                         avatar = avatar,
-                        onEdit = if (blobSize >= MIN_BLOB_SIZE_FOR_EDIT) onAvatarChange else null,
-                        size = blobSize
+                        onAvatarChange = onAvatarChange,
+                        size = blobSize,
+                        onEditClick = { focusManager.clearFocus() } // saves a name still being typed
                     )
                 }
 
@@ -446,10 +447,7 @@ private val MAX_CONTENT_WIDTH = 420.dp
 
 // Outlines in the bottom half (name, code, Create game, Join, Free Draw) are a bit thicker
 // than the top half's (InkOutlineWidth, 2.5dp).
-private val BOTTOM_OUTLINE_WIDTH = 3.5.dp
-
-// Below this size the blob is smaller than its Edit pill, so Home hides Edit.
-private val MIN_BLOB_SIZE_FOR_EDIT = 120.dp
+private val BOTTOM_OUTLINE_WIDTH = 4.dp
 
 /*
  * Cleans up a name after the player finishes editing it.
