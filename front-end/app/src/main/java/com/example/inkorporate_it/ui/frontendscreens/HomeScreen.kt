@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.TextAutoSize
@@ -24,7 +23,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Typography
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,7 +37,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -61,10 +58,11 @@ import com.example.inkorporate_it.ui.component.InkTextField
 import com.example.inkorporate_it.ui.component.dotGrid
 import com.example.inkorporate_it.ui.component.inkOnYellow
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
+import com.example.inkorporate_it.ui.theme.bolder
 import com.example.inkorporate_it.ui.theme.extraBoldFontFamily
 
 /*
- * The Home screen. Three sections, top to bottom (#166):
+ * The Home screen. Three sections, top to bottom:
  * 15% title + settings, 35% avatar + Edit, 50% name, Create game, join with a code, Free Draw.
  * The look (outlines, hard shadows, colors) follows the colorful design.
  *
@@ -102,7 +100,7 @@ fun HomeScreen(
     // before we leave Home, whatever the keyboard or field was doing.
     val focusManager = LocalFocusManager.current
 
-    // Same theme, but every text style a bit bolder (see bolder() below).
+    // Same theme, but every text style a bit bolder (bolder() is in Type.kt).
     MaterialTheme(typography = MaterialTheme.typography.bolder()) {
         // BoxWithConstraints tells us how much room Home has (maxWidth, maxHeight),
         // so the sections below can be sized as a share of the screen.
@@ -135,7 +133,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxHeight()
                     // On wide screens (the unfolded Fold) stay phone-width and centered.
-                    .widthIn(max = MaxContentWidth)
+                    .widthIn(max = MAX_CONTENT_WIDTH)
                     .fillMaxWidth()
             ) {
                 // 1. Top row (at least 15%): title on the left, settings on the right.
@@ -180,7 +178,7 @@ fun HomeScreen(
                     InkButton(
                         onClick = onSettings,
                         shape = RoundedCornerShape(15.dp),
-                        shadow = 3.dp,
+                        shadow = 4.dp, // 4-5dp shadows on Home's buttons
                         contentPadding = PaddingValues(0.dp),
                         modifier = Modifier.size(46.dp)
                     ) {
@@ -207,7 +205,7 @@ fun HomeScreen(
                     // (null = no Edit button). It comes back when the keyboard closes.
                     AvatarBlob(
                         avatar = avatar,
-                        onEdit = if (blobSize >= MinBlobSizeForEdit) onAvatarChange else null,
+                        onEdit = if (blobSize >= MIN_BLOB_SIZE_FOR_EDIT) onAvatarChange else null,
                         size = blobSize
                     )
                 }
@@ -225,10 +223,10 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // 4. Name.
+                    // 4. Name. Label and name both on the left, lined up with "or with a code" below.
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment = Alignment.Start
                     ) {
                         Text(
                             text = "Name",
@@ -258,7 +256,8 @@ fun HomeScreen(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                                 shape = RoundedCornerShape(20.dp),
-                                shadow = 6.dp
+                                shadow = 4.dp,
+                                outlineWidth = BOTTOM_OUTLINE_WIDTH
                             ) {
                                 Text(
                                     text = "Create game", // wraps to two lines at this width
@@ -284,6 +283,7 @@ fun HomeScreen(
                                         joinCode = filtered
                                     },
                                     placeholder = "Code",
+                                    outlineWidth = BOTTOM_OUTLINE_WIDTH,
                                     errorText = joinError, // red outline + message when joining failed
                                     // Spaced-out digits, like the design.
                                     textStyle = MaterialTheme.typography.titleMedium.copy(letterSpacing = 4.sp),
@@ -308,7 +308,10 @@ fun HomeScreen(
                                     enabled = isJoinCodeComplete(joinCode),
                                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                     contentColor = inkOnYellow(), // near-black, in light and dark mode
+                                    // Same as Create game, so the bottoms line up: pressed in (disabled)
+                                    // Join ends where Create game's shadow ends.
                                     shadow = 4.dp,
+                                    outlineWidth = BOTTOM_OUTLINE_WIDTH,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text("Join game")
@@ -320,6 +323,7 @@ fun HomeScreen(
                     // 7. Free Draw: full-width white button with a pencil icon.
                     InkButton(
                         onClick = onFreeDraw,
+                        outlineWidth = BOTTOM_OUTLINE_WIDTH,
                         shape = RoundedCornerShape(20.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -335,39 +339,6 @@ fun HomeScreen(
             }
         }
     }
-}
-
-// Widest Home's content gets. Phones are narrower, so this only matters on the unfolded Fold and tablets.
-private val MaxContentWidth = 420.dp
-
-// Below this size the blob is smaller than its Edit pill, so Home hides Edit.
-private val MinBlobSizeForEdit = 120.dp
-
-/*
- * The theme's text styles, all one step bolder (SemiBold), for Home only.
- * Sniglet has no SemiBold file, so Android draws Regular a bit thicker ("fake bold").
- * This belongs in Type.kt so every screen gets it; ask Ismael, then delete this.
- */
-private fun Typography.bolder(): Typography {
-    // copy() keeps size and font, and only changes the weight.
-    fun TextStyle.semiBold() = copy(fontWeight = FontWeight.SemiBold)
-    return Typography(
-        displayLarge = displayLarge.semiBold(),
-        displayMedium = displayMedium.semiBold(),
-        displaySmall = displaySmall.semiBold(),
-        headlineLarge = headlineLarge.semiBold(),
-        headlineMedium = headlineMedium.semiBold(),
-        headlineSmall = headlineSmall.semiBold(),
-        titleLarge = titleLarge.semiBold(),
-        titleMedium = titleMedium.semiBold(),
-        titleSmall = titleSmall.semiBold(),
-        bodyLarge = bodyLarge.semiBold(),
-        bodyMedium = bodyMedium.semiBold(),
-        bodySmall = bodySmall.semiBold(),
-        labelLarge = labelLarge.semiBold(),
-        labelMedium = labelMedium.semiBold(),
-        labelSmall = labelSmall.semiBold()
-    )
 }
 
 /*
@@ -431,8 +402,12 @@ private fun NameField(
         value = draft,
         onValueChange = { typed -> draft = typed },
         placeholder = "Your name",
-        shape = CircleShape, // pill shape
+        // Same corners as the code field (InkTextField's default). A full pill's round
+        // end cut into the left-aligned name.
+        shape = RoundedCornerShape(18.dp),
         textStyle = MaterialTheme.typography.titleLarge,
+        textAlign = TextAlign.Start, // name on the left, pencil on the right
+        outlineWidth = BOTTOM_OUTLINE_WIDTH,
         // Small grey pencil on the right, a hint that the name can be changed.
         trailingIcon = {
             Icon(
@@ -466,6 +441,16 @@ private const val MAX_NAME_LENGTH = 16
 // Join codes are exactly this many digits.
 private const val JOIN_CODE_LENGTH = 6
 
+// Widest Home's content gets. Phones are narrower, so this only matters on the unfolded Fold and tablets.
+private val MAX_CONTENT_WIDTH = 420.dp
+
+// Outlines in the bottom half (name, code, Create game, Join, Free Draw) are a bit thicker
+// than the top half's (InkOutlineWidth, 2.5dp).
+private val BOTTOM_OUTLINE_WIDTH = 3.5.dp
+
+// Below this size the blob is smaller than its Edit pill, so Home hides Edit.
+private val MIN_BLOB_SIZE_FOR_EDIT = 120.dp
+
 /*
  * Cleans up a name after the player finishes editing it.
  * - trim() removes spaces at the start and end
@@ -494,7 +479,7 @@ internal fun isJoinCodeComplete(code: String): Boolean {
 
 @Preview(showBackground = true, name = "Home, light")
 @Composable
-fun HomeScreenPreview() {
+private fun HomeScreenPreview() {
     InkorporateitTheme(dynamicColor = false) {
         Surface { // Surface paints the theme's background color behind the screen
             HomeScreen(
@@ -513,7 +498,7 @@ fun HomeScreenPreview() {
 
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "Home, dark")
 @Composable
-fun HomeScreenDarkPreview() {
+private fun HomeScreenDarkPreview() {
     InkorporateitTheme(dynamicColor = false) {
         Surface {
             HomeScreen(
@@ -532,7 +517,7 @@ fun HomeScreenDarkPreview() {
 
 @Preview(showBackground = true, name = "Home, join error")
 @Composable
-fun HomeScreenJoinErrorPreview() {
+private fun HomeScreenJoinErrorPreview() {
     InkorporateitTheme(dynamicColor = false) {
         Surface {
             HomeScreen(
