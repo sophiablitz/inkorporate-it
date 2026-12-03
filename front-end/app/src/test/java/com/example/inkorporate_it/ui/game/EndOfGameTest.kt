@@ -38,4 +38,13 @@ class EndOfGameTest {
         assertEquals(30.dp, resultRowHeight(100.dp))
         assertEquals(46.dp, resultRowHeight(500.dp))
     }
+
+    // --- rankPlayers ---
+
+    @Test
+    fun rankPlayers_tieKeepsEarlierPlayerFirst() {
+        val earlier = GamePlayer(name = "Earlier", score = 50)
+        val later = GamePlayer(name = "Later", score = 50)
+        assertEquals(listOf(earlier, later), rankPlayers(listOf(earlier, later)))
+    }
 }

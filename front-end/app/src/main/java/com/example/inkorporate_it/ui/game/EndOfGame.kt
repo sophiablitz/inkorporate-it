@@ -82,8 +82,7 @@ fun EndOfGameScreen(
     /* STUB: placeholder -- remove once connected*/
     onStubPhase: (phase: GamePhase, isMyTurnToDraw: Boolean) -> Unit
 ) {
-    // Highest score first. sortedByDescending makes a new sorted list; state.players is unchanged.
-    val ranked = state.players.sortedByDescending { it.score }
+    val ranked = rankPlayers(state.players)
     val podium = ranked.take(3)               // places 1 to 3
     val others = ranked.drop(3).take(5)       // places 4 to 8 (max 8 players)
 
@@ -162,6 +161,18 @@ internal fun endOfGameTextScale(windowHeight: Dp): Float = when {
  */
 internal fun resultRowHeight(regionHeight: Dp): Dp =
     ((regionHeight - 12.dp - 3.dp - 32.dp) / 5).coerceIn(30.dp, 46.dp)
+
+/**
+ * Final leaderboard order: highest score first; ties go to whoever joined first. The server sends
+ * [players] in join order, so the index is their join position. Explicit rather than relying on the
+ * sort being stable.
+ */
+internal fun rankPlayers(players: List<GamePlayer>): List<GamePlayer> =
+    players
+        .withIndex()
+        .sortedWith(compareByDescending<IndexedValue<GamePlayer>> { it.value.score }
+            .thenBy { it.index })
+        .map { it.value }
 
 /* "Game over!" and, under it, who won. */
 @Composable
