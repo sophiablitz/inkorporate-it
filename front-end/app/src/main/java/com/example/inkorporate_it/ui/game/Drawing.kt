@@ -25,8 +25,8 @@ import com.example.inkorporate_it.ui.theme.InkorporateitTheme
  *
  * @param state Read-only snapshot of current game state (wordHint, players, chat, isMyTurnToDraw).
  * @param onSendStroke Called with the strokes the user just finished drawing.
- * @param onClearCanvas Not used yet: DrawingCanvas has no Clear button.
- * @param onUndo Not used yet: DrawingCanvas's Undo only removes the stroke on this phone.
+ * @param onClearCanvas Called when the drawer taps Clear, so the guessers' canvases clear too.
+ * @param onUndo Called when the drawer taps Undo, so the guessers lose that stroke too.
  * @param modifier Optional layout Modifier passed from GameScreen.
  */
 @Composable
@@ -66,6 +66,8 @@ fun DrawingScreen(
                 onSendStrokes = onSendStroke,
                 // Toolbar shows and touch drawing is enabled when it's my turn & intro is done
                 isDrawing = state.isMyTurnToDraw, // TODO: show word overlay
+                onUndo = onUndo,
+                onClear = onClearCanvas,
                 modifier = Modifier.weight(1f)
             )
         }
