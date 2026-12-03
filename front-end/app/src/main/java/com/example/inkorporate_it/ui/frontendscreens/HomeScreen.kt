@@ -343,33 +343,6 @@ fun HomeScreen(
 }
 
 /*
- * The theme's text styles, all one step bolder (SemiBold), for Home only.
- * Sniglet has no SemiBold file, so Android draws Regular a bit thicker ("fake bold").
- * This belongs in Type.kt so every screen gets it; ask Ismael, then delete this.
- */
-private fun Typography.bolder(): Typography {
-    // copy() keeps size and font, and only changes the weight.
-    fun TextStyle.semiBold() = copy(fontWeight = FontWeight.SemiBold)
-    return Typography(
-        displayLarge = displayLarge.semiBold(),
-        displayMedium = displayMedium.semiBold(),
-        displaySmall = displaySmall.semiBold(),
-        headlineLarge = headlineLarge.semiBold(),
-        headlineMedium = headlineMedium.semiBold(),
-        headlineSmall = headlineSmall.semiBold(),
-        titleLarge = titleLarge.semiBold(),
-        titleMedium = titleMedium.semiBold(),
-        titleSmall = titleSmall.semiBold(),
-        bodyLarge = bodyLarge.semiBold(),
-        bodyMedium = bodyMedium.semiBold(),
-        bodySmall = bodySmall.semiBold(),
-        labelLarge = labelLarge.semiBold(),
-        labelMedium = labelMedium.semiBold(),
-        labelSmall = labelSmall.semiBold()
-    )
-}
-
-/*
  * Two halves side by side, with the LEFT one made exactly as tall as the RIGHT one.
  * Used for Create game (left) next to the code field + Join button (right).
  *
@@ -503,11 +476,38 @@ internal fun isJoinCodeComplete(code: String): Boolean {
     return code.length == JOIN_CODE_LENGTH && code.all { it.isDigit() }
 }
 
+/*
+ * The theme's text styles, all one step bolder (SemiBold), for Home only.
+ * Sniglet has no SemiBold file, so Android draws Regular a bit thicker ("fake bold").
+ * This belongs in Type.kt so every screen gets it; ask Ismael, then delete this.
+ */
+private fun Typography.bolder(): Typography {
+    // copy() keeps size and font, and only changes the weight.
+    fun TextStyle.semiBold() = copy(fontWeight = FontWeight.SemiBold)
+    return Typography(
+        displayLarge = displayLarge.semiBold(),
+        displayMedium = displayMedium.semiBold(),
+        displaySmall = displaySmall.semiBold(),
+        headlineLarge = headlineLarge.semiBold(),
+        headlineMedium = headlineMedium.semiBold(),
+        headlineSmall = headlineSmall.semiBold(),
+        titleLarge = titleLarge.semiBold(),
+        titleMedium = titleMedium.semiBold(),
+        titleSmall = titleSmall.semiBold(),
+        bodyLarge = bodyLarge.semiBold(),
+        bodyMedium = bodyMedium.semiBold(),
+        bodySmall = bodySmall.semiBold(),
+        labelLarge = labelLarge.semiBold(),
+        labelMedium = labelMedium.semiBold(),
+        labelSmall = labelSmall.semiBold()
+    )
+}
+
 // --- Previews (dynamicColor = false shows the team's colors, not wallpaper colors) ---
 
 @Preview(showBackground = true, name = "Home, light")
 @Composable
-fun HomeScreenPreview() {
+private fun HomeScreenPreview() {
     InkorporateitTheme(dynamicColor = false) {
         Surface { // Surface paints the theme's background color behind the screen
             HomeScreen(
@@ -526,7 +526,7 @@ fun HomeScreenPreview() {
 
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "Home, dark")
 @Composable
-fun HomeScreenDarkPreview() {
+private fun HomeScreenDarkPreview() {
     InkorporateitTheme(dynamicColor = false) {
         Surface {
             HomeScreen(
@@ -545,7 +545,7 @@ fun HomeScreenDarkPreview() {
 
 @Preview(showBackground = true, name = "Home, join error")
 @Composable
-fun HomeScreenJoinErrorPreview() {
+private fun HomeScreenJoinErrorPreview() {
     InkorporateitTheme(dynamicColor = false) {
         Surface {
             HomeScreen(
