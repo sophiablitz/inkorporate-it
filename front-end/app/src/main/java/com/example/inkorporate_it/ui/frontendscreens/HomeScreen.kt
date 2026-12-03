@@ -257,7 +257,7 @@ fun HomeScreen(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                                 shape = RoundedCornerShape(20.dp),
-                                shadow = 5.dp,
+                                shadow = 4.dp,
                                 outlineWidth = BOTTOM_OUTLINE_WIDTH
                             ) {
                                 Text(
@@ -311,7 +311,7 @@ fun HomeScreen(
                                     contentColor = inkOnYellow(), // near-black, in light and dark mode
                                     // Same as Create game, so the bottoms line up: pressed in (disabled)
                                     // Join ends where Create game's shadow ends.
-                                    shadow = 5.dp,
+                                    shadow = 4.dp,
                                     outlineWidth = BOTTOM_OUTLINE_WIDTH,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
