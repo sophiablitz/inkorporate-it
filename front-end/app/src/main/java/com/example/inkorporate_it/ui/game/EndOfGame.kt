@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.ui.component.AvatarBlob
 import com.example.inkorporate_it.ui.component.InkButton
-import com.example.inkorporate_it.ui.game.GameComponents.ResultRow
+import com.example.inkorporate_it.ui.game.gameComponents.ResultRow
 import com.example.inkorporate_it.ui.component.dotGrid
 import com.example.inkorporate_it.ui.component.hardShadow
 import com.example.inkorporate_it.ui.component.inkOnYellow
