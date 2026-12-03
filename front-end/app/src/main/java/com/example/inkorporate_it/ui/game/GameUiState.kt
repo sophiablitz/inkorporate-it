@@ -87,11 +87,12 @@ data class ChatMessage(
     val senderId: String? = null,
 )
 
+// The ids match previewChat's senderIds, so the previews show each player's guess bubble.
 val previewPlayers = listOf(
-    GamePlayer(name = "Alejandro", score = 120, isDrawing = true),
-    GamePlayer(name = "Jerry", score = 90, hasGuessed = true),
-    GamePlayer(name = "Jorge", score = 40, isHost = true),
-    GamePlayer(name = "Ismael", score = 0),
+    GamePlayer(name = "Alejandro", score = 120, isDrawing = true, id = "p1"),
+    GamePlayer(name = "Jerry", score = 90, hasGuessed = true, id = "p2"),
+    GamePlayer(name = "Jorge", score = 40, isHost = true, id = "p3"),
+    GamePlayer(name = "Ismael", score = 0, id = "p4"),
 )
 
 /** An ink stroke through [points], drawn with a marker of this [color] and [width]. */
@@ -140,9 +141,9 @@ val previewStrokes = listOf(
 )
 
 val previewChat = listOf(
-    ChatMessage(sender = "Jorge", text = "box?"),
-    ChatMessage(sender = "Ismael", text = "barn"),
-    ChatMessage(sender = "Jerry", text = "Guessed it correctly"),
+    ChatMessage(sender = "Jorge", text = "box?", senderId = "p3"),
+    ChatMessage(sender = "Ismael", text = "barn", senderId = "p4"),
+    ChatMessage(sender = "Jerry", text = "Guessed it correctly", senderId = "p2"),
 )
 
 val previewGuesserState = GameUiState(
