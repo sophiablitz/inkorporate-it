@@ -40,14 +40,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.inkorporate_it.ui.component.AvatarBlob
 import com.example.inkorporate_it.ui.component.DrawingCanvas
 import com.example.inkorporate_it.ui.component.DrawingState
-import com.example.inkorporate_it.ui.component.GuessChatBubble
-import com.example.inkorporate_it.ui.component.PlayerEntry
+import com.example.inkorporate_it.ui.game.gameComponents.GuessChatBubble
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -173,6 +175,9 @@ fun GuessingPlayersCard(
 ) {
     // Latest chat line per sender, so each player shows their most recent guess.
     val latestBySender = chat.associate { it.sender to it.text }
+    // The player with the most points so far gets the crown.
+    // score > 0: no crown at the start, when everyone has 0.
+    val leader = players.maxByOrNull { it.score }?.takeIf { it.score > 0 }
     val isDark = isSystemInDarkTheme()
     val borderColor = if (isDark) Color.White else Color.Black
     val contentColor = if (isDark) Color.White else Color.Black
@@ -207,10 +212,21 @@ fun GuessingPlayersCard(
                             // (no guess yet, or a correct guess we don't reveal here).
                             Spacer(modifier = Modifier.height(34.dp))
                         }
-                        // TODO: Update AvatarBlob
-                        // TODO: add parameter for showAsGuessed = green BORDER of blob
-                        // TODO: add parameter for showHostIcon that displays an icon as host.
-                        PlayerEntry(player)
+                        AvatarBlob(
+                            avatar = player.avatar,
+                            size = 44.dp,
+                            showCrown = player === leader,
+                            showAsGuessed = player.hasGuessed,
+                            showDrawingIcon = player.isDrawing,
+                        )
+                        Text(
+                            text = player.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = contentColor,
+                        )
                     }
                 }
             }
