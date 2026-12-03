@@ -43,8 +43,24 @@ data class GameUiState(
     val joinFailedMessage: String? = null,  // set when creating or joining failed: leave the game and show it on Home
 )
 
-/** Where the game is. Most of the screen stays the same in every phase. */
-enum class GamePhase { Waiting, Drawing, RoundOver, GameOver, None }
+/**
+ * Where the game is. Most of the screen stays the same in every phase.
+ * - Waiting: in the lobby before the game starts (or after the host returns everyone to it).
+ *   Players gather; the host taps Start (onStartGame). Shows LobbyScreen.
+ * - GettingReady: a new turn started, but drawing hasn't. Shows the same screens as Drawing
+ *   (DrawingScreen for the drawer, GuessingScreen for everyone else) with a getting-ready overlay
+ *   on top: the drawer sees their word and taps Start (onStartDrawing); the guessers see who is
+ *   getting ready (wordHint). Ends when the drawer taps Start or the timer runs out.
+ * - Drawing: the drawer draws on DrawingScreen and the guessers guess in the chat on
+ *   GuessingScreen, until everyone has guessed or the timer runs out.
+ * - RoundOver: the turn just ended. EndOfRoundScreen shows the word and each player's points
+ *   from that turn; the next turn starts by itself.
+ * - GameOver: the last turn of the last round ended. EndOfGameScreen shows the final scores;
+ *   the host can go back to the lobby (onGoToLobby) or close the room (onCloseRoom).
+ * - None: this phone is no longer in a room (the room closed). GameScreen leaves the game
+ *   and errorMessage says why.
+ */
+enum class GamePhase { Waiting, GettingReady, Drawing, RoundOver, GameOver, None }
 
 /** One player as the game screen shows them. */
 data class GamePlayer(
