@@ -269,6 +269,8 @@ internal fun GameSession.toUiState(): GameUiState {
                 isDrawing = player.playerId == room.drawerId,
                 hasGuessed = player.playerId in room.guessedIds,
                 pointsThisTurn = turnScores[player.playerId] ?: 0,
+                id = player.playerId,
+                isMe = player.playerId == myPlayerId,
             )
         },
         isMyTurnToDraw = isMyTurnToDraw,
@@ -283,7 +285,13 @@ internal fun GameSession.toUiState(): GameUiState {
                 part.width
             )
         },
-        chat = chat.map { ChatMessage(sender = if (it.playerId == null) "" else nameOf(it.playerId), text = it.text) },
+        chat = chat.map {
+            ChatMessage(
+                sender = if (it.playerId == null) "" else nameOf(it.playerId),
+                text = it.text,
+                senderId = it.playerId,
+            )
+        },
         errorMessage = error?.toText(),
     )
 }
