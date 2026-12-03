@@ -23,7 +23,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Typography
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,7 +37,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -60,6 +58,7 @@ import com.example.inkorporate_it.ui.component.InkTextField
 import com.example.inkorporate_it.ui.component.dotGrid
 import com.example.inkorporate_it.ui.component.inkOnYellow
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
+import com.example.inkorporate_it.ui.theme.bolder
 import com.example.inkorporate_it.ui.theme.extraBoldFontFamily
 
 /*
@@ -101,7 +100,7 @@ fun HomeScreen(
     // before we leave Home, whatever the keyboard or field was doing.
     val focusManager = LocalFocusManager.current
 
-    // Same theme, but every text style a bit bolder (see bolder() below).
+    // Same theme, but every text style a bit bolder (bolder() is in Type.kt).
     MaterialTheme(typography = MaterialTheme.typography.bolder()) {
         // BoxWithConstraints tells us how much room Home has (maxWidth, maxHeight),
         // so the sections below can be sized as a share of the screen.
@@ -474,33 +473,6 @@ internal fun filterJoinCode(input: String): String {
 // True when the code is exactly 6 digits, so the Join button can be enabled.
 internal fun isJoinCodeComplete(code: String): Boolean {
     return code.length == JOIN_CODE_LENGTH && code.all { it.isDigit() }
-}
-
-/*
- * The theme's text styles, all one step bolder (SemiBold), for Home only.
- * Sniglet has no SemiBold file, so Android draws Regular a bit thicker ("fake bold").
- * This belongs in Type.kt so every screen gets it; ask Ismael, then delete this.
- */
-private fun Typography.bolder(): Typography {
-    // copy() keeps size and font, and only changes the weight.
-    fun TextStyle.semiBold() = copy(fontWeight = FontWeight.SemiBold)
-    return Typography(
-        displayLarge = displayLarge.semiBold(),
-        displayMedium = displayMedium.semiBold(),
-        displaySmall = displaySmall.semiBold(),
-        headlineLarge = headlineLarge.semiBold(),
-        headlineMedium = headlineMedium.semiBold(),
-        headlineSmall = headlineSmall.semiBold(),
-        titleLarge = titleLarge.semiBold(),
-        titleMedium = titleMedium.semiBold(),
-        titleSmall = titleSmall.semiBold(),
-        bodyLarge = bodyLarge.semiBold(),
-        bodyMedium = bodyMedium.semiBold(),
-        bodySmall = bodySmall.semiBold(),
-        labelLarge = labelLarge.semiBold(),
-        labelMedium = labelMedium.semiBold(),
-        labelSmall = labelSmall.semiBold()
-    )
 }
 
 // --- Previews (dynamicColor = false shows the team's colors, not wallpaper colors) ---
