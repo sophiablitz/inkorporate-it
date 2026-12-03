@@ -137,6 +137,8 @@ class DrawingState(initialSize: Float = 12f) {
  * @param onSendStrokes called with each batch of strokes the user just finished drawing.
  * @param isDrawing true: toolbar is visible and the user can draw. false: toolbar is hidden
  *   and the canvas becomes read-only (finished strokes still show).
+ * @param onUndo called after Undo removes the newest stroke from [state].
+ * @param onClear called after Clear empties [state].
  */
 @Composable
 fun DrawingCanvas(
@@ -144,6 +146,8 @@ fun DrawingCanvas(
     modifier: Modifier = Modifier,
     onSendStrokes: (List<Stroke>) -> Unit = {},
     isDrawing: Boolean = false,
+    onUndo: () -> Unit = {},
+    onClear: () -> Unit = {},
 ) {
     val outline = MaterialTheme.colorScheme.onSurface
 
@@ -168,7 +172,7 @@ fun DrawingCanvas(
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
-                DrawingToolbar(state = state)
+                DrawingToolbar(state = state, onUndo = onUndo, onClear = onClear)
             }
 
             // The paper stays white in both themes on purpose: ink colors are fixed, and black ink
@@ -201,7 +205,7 @@ fun DrawingCanvas(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun DrawingToolbar(state: DrawingState) {
+private fun DrawingToolbar(state: DrawingState, onUndo: () -> Unit, onClear: () -> Unit) {
     val outline = MaterialTheme.colorScheme.onSurface
 
     Surface(
@@ -331,30 +335,33 @@ private fun DrawingToolbar(state: DrawingState) {
                 }
             }
 
-            // Undo button
-            val canUndo = state.strokes.isNotEmpty()
-            Box(
-                modifier = Modifier
-                    .heightIn(min = MinTouchTarget)
-                    .widthIn(min = MinTouchTarget)
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(
-                        enabled = canUndo,
-                        role = Role.Button,
-                        onClickLabel = "Undo last stroke",
-                        onClick = state::undo
-                    )
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Undo",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (canUndo) outline else outline.copy(alpha = 0.38f)
-                )
-            }
+            // Undo and Clear change this phone's canvas, then tell everyone else's.
+            val hasStrokes = state.strokes.isNotEmpty()
+            ToolbarTextButton("Undo", "Undo last stroke", hasStrokes) { state.undo(); onUndo() }
+            ToolbarTextButton("Clear", "Clear the canvas", hasStrokes) { state.clear(); onClear() }
         }
+    }
+}
+
+/** A word-only toolbar button, greyed out when it can't be used. */
+@Composable
+private fun ToolbarTextButton(text: String, clickLabel: String, enabled: Boolean, onClick: () -> Unit) {
+    val outline = MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = Modifier
+            .heightIn(min = MinTouchTarget)
+            .widthIn(min = MinTouchTarget)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = if (enabled) outline else outline.copy(alpha = 0.38f)
+        )
     }
 }
 
