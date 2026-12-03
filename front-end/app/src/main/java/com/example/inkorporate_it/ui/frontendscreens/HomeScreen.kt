@@ -134,7 +134,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxHeight()
                     // On wide screens (the unfolded Fold) stay phone-width and centered.
-                    .widthIn(max = MaxContentWidth)
+                    .widthIn(max = MAX_CONTENT_WIDTH)
                     .fillMaxWidth()
             ) {
                 // 1. Top row (at least 15%): title on the left, settings on the right.
@@ -206,7 +206,7 @@ fun HomeScreen(
                     // (null = no Edit button). It comes back when the keyboard closes.
                     AvatarBlob(
                         avatar = avatar,
-                        onEdit = if (blobSize >= MinBlobSizeForEdit) onAvatarChange else null,
+                        onEdit = if (blobSize >= MIN_BLOB_SIZE_FOR_EDIT) onAvatarChange else null,
                         size = blobSize
                     )
                 }
@@ -258,7 +258,7 @@ fun HomeScreen(
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                                 shape = RoundedCornerShape(20.dp),
                                 shadow = 5.dp,
-                                outlineWidth = BottomOutlineWidth
+                                outlineWidth = BOTTOM_OUTLINE_WIDTH
                             ) {
                                 Text(
                                     text = "Create game", // wraps to two lines at this width
@@ -284,7 +284,7 @@ fun HomeScreen(
                                         joinCode = filtered
                                     },
                                     placeholder = "Code",
-                                    outlineWidth = BottomOutlineWidth,
+                                    outlineWidth = BOTTOM_OUTLINE_WIDTH,
                                     errorText = joinError, // red outline + message when joining failed
                                     // Spaced-out digits, like the design.
                                     textStyle = MaterialTheme.typography.titleMedium.copy(letterSpacing = 4.sp),
@@ -312,7 +312,7 @@ fun HomeScreen(
                                     // Same as Create game, so the bottoms line up: pressed in (disabled)
                                     // Join ends where Create game's shadow ends.
                                     shadow = 5.dp,
-                                    outlineWidth = BottomOutlineWidth,
+                                    outlineWidth = BOTTOM_OUTLINE_WIDTH,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text("Join game")
@@ -324,7 +324,7 @@ fun HomeScreen(
                     // 7. Free Draw: full-width white button with a pencil icon.
                     InkButton(
                         onClick = onFreeDraw,
-                        outlineWidth = BottomOutlineWidth,
+                        outlineWidth = BOTTOM_OUTLINE_WIDTH,
                         shape = RoundedCornerShape(20.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -341,16 +341,6 @@ fun HomeScreen(
         }
     }
 }
-
-// Widest Home's content gets. Phones are narrower, so this only matters on the unfolded Fold and tablets.
-private val MaxContentWidth = 420.dp
-
-// Outlines in the bottom half (name, code, Create game, Join, Free Draw) are a bit thicker
-// than the top half's (InkOutlineWidth, 2.5dp), from #166.
-private val BottomOutlineWidth = 3.5.dp
-
-// Below this size the blob is smaller than its Edit pill, so Home hides Edit.
-private val MinBlobSizeForEdit = 120.dp
 
 /*
  * The theme's text styles, all one step bolder (SemiBold), for Home only.
@@ -445,7 +435,7 @@ private fun NameField(
         shape = RoundedCornerShape(18.dp),
         textStyle = MaterialTheme.typography.titleLarge,
         textAlign = TextAlign.Start, // name on the left, pencil on the right (#166)
-        outlineWidth = BottomOutlineWidth,
+        outlineWidth = BOTTOM_OUTLINE_WIDTH,
         // Small grey pencil on the right, a hint that the name can be changed.
         trailingIcon = {
             Icon(
@@ -478,6 +468,16 @@ private const val MAX_NAME_LENGTH = 16
 
 // Join codes are exactly this many digits.
 private const val JOIN_CODE_LENGTH = 6
+
+// Widest Home's content gets. Phones are narrower, so this only matters on the unfolded Fold and tablets.
+private val MAX_CONTENT_WIDTH = 420.dp
+
+// Outlines in the bottom half (name, code, Create game, Join, Free Draw) are a bit thicker
+// than the top half's (InkOutlineWidth, 2.5dp), from #166.
+private val BOTTOM_OUTLINE_WIDTH = 3.5.dp
+
+// Below this size the blob is smaller than its Edit pill, so Home hides Edit.
+private val MIN_BLOB_SIZE_FOR_EDIT = 120.dp
 
 /*
  * Cleans up a name after the player finishes editing it.
