@@ -71,12 +71,20 @@ data class GamePlayer(
     val isDrawing: Boolean = false,
     val hasGuessed: Boolean = false,
     val pointsThisTurn: Int = 0, // this player's points from the last turn. Each player in the list has their own.
+    // Who this is. Names don't have to be unique (two phones can both be "Jerry"), so match
+    // players by this, never by name. It's the server's playerId, a random UUID (#259).
+    // The previews and the stub's mockup players leave it empty.
+    val id: String = "",
+    val isMe: Boolean = false, // this phone's player
 )
 
 /** One line in the chat. */
 data class ChatMessage(
     val sender: String,
     val text: String,
+    // The id of the player who sent it (GamePlayer.id), to find their bubble.
+    // null for lines from the game itself, like "Jorge guessed it!".
+    val senderId: String? = null,
 )
 
 val previewPlayers = listOf(

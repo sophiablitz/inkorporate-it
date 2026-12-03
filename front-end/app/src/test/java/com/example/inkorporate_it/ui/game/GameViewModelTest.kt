@@ -62,7 +62,26 @@ class GameViewModelTest {
         assertTrue(jorge.isHost && jorge.hasGuessed && !jorge.isDrawing)
         assertTrue(jerry.isDrawing && !jerry.isHost)
 
-        assertEquals(listOf(ChatMessage("Jerry", "hi"), ChatMessage("", "Jorge guessed it!")), ui.chat)
+        assertEquals(listOf(ChatMessage("Jerry", "hi", senderId = "p2"), ChatMessage("", "Jorge guessed it!")), ui.chat)
+    }
+
+    @Test
+    fun playersWithTheSameNameStayApart() {
+        // Two phones both named "Jerry" (#259): each keeps its own id, and only this phone is "me".
+        val twoJerrys = drawingRoom.copy(
+            players = listOf(Player("p1", "Jerry"), Player("p2", "Jerry")),
+        )
+        val session = GameSession(
+            myPlayerId = "p2",
+            room = twoJerrys,
+            chat = listOf(ChatEntry("p1", "barn"), ChatEntry("p2", "boat")),
+        )
+
+        val ui = session.toUiState()
+
+        assertEquals(listOf("p1", "p2"), ui.players.map { it.id })
+        assertEquals(listOf(false, true), ui.players.map { it.isMe })
+        assertEquals(listOf("p1", "p2"), ui.chat.map { it.senderId })
     }
 
     @Test
