@@ -50,8 +50,6 @@ sealed interface AppRoute {
 
     @Serializable
     data class Game(val code: String? = null) : AppRoute
-    @Serializable
-    data object Settings : AppRoute
 
     @Serializable
     data object FreeDraw : AppRoute
@@ -99,7 +97,6 @@ class MainActivity : ComponentActivity() {
                                 avatar,
                                 onUsernameChange = { username = it },
                                 onAvatarChange = { avatar = it },
-                                onSettings = { navController.navigate(AppRoute.Settings) },
                                 onCreateGame = {
                                     joinError = null
                                     navController.navigate(AppRoute.Game(code = null))
@@ -134,12 +131,6 @@ class MainActivity : ComponentActivity() {
                                     joinError = message
                                     navController.popBackStack<AppRoute.Home>(inclusive = false)
                                 },
-                            )
-                        }
-                        composable<AppRoute.Settings> {
-                            PlaceholderScreen(
-                                title = "Settings (not decided yet)",
-                                onBack = { navController.popBackStack() },
                             )
                         }
                         composable<AppRoute.FreeDraw> {
@@ -180,6 +171,6 @@ fun PlaceholderScreen(title: String, onBack: () -> Unit, modifier: Modifier = Mo
 @Composable
 fun PlaceholderScreenPreview() {
     InkorporateitTheme(dynamicColor = false) {
-        PlaceholderScreen(title = "Settings (not decided yet)", onBack = {})
+        PlaceholderScreen(title = "Free Draw (placeholder)", onBack = {})
     }
 }
