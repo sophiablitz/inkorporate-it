@@ -110,6 +110,7 @@ class GameServer(
                 ClientMessage.ClearCanvas -> current.onClearCanvas(me)
                 is ClientMessage.Chat -> current.onChat(me, message.text)
                 ClientMessage.ReturnToLobby -> current.onReturnToLobby(me)
+                ClientMessage.SkipResults -> current.onSkipResults(me)
                 // Handled in handle(), before this.
                 is ClientMessage.CreateRoom, is ClientMessage.JoinRoom, ClientMessage.LeaveRoom -> Unit
             }
