@@ -78,6 +78,8 @@ class GameViewModelTest {
         val drawer = GameSession(myPlayerId = "p2", room = ready, word = "barn").toUiState()
         val guesser = GameSession(myPlayerId = "p1", room = ready, word = "____").toUiState()
 
+        assertEquals(GamePhase.GettingReady, drawer.phase)
+        assertEquals(GamePhase.GettingReady, guesser.phase)
         assertTrue(drawer.isMyTurnToDraw)
         assertEquals("barn", drawer.wordHint)
         assertEquals("Jerry is getting ready", guesser.wordHint)

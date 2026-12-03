@@ -25,7 +25,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -53,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
@@ -77,12 +77,28 @@ private val MinTouchTarget = 48.dp
 private data class InkColor(val color: Color, val name: String)
 
 private val inkColors = listOf(
-    InkColor(Color(0xFF1C1A24), "Black"),
-    InkColor(Color(0xFF451FCF), "Purple"),
+    // First row
+    InkColor(Color(0xFF000000), "Black"),
+    InkColor(Color(0xFF7B4A2A), "Brown"),
     InkColor(Color(0xFFBA1A1A), "Red"),
+    InkColor(Color(0xFFF07A1A), "Orange"),
+    InkColor(Color(0xFFF5C518), "Yellow"),
+    // Second row
+    InkColor(Color(0xFFFFFFFF), "White"),
+    InkColor(Color(0xFF8A8A8A), "Gray"),
     InkColor(Color(0xFF007A5A), "Green"),
     InkColor(Color(0xFF2B6CB0), "Blue"),
+    InkColor(Color(0xFF451FCF), "Purple"),
 )
+
+/** How many rows the color menu's grid has. */
+private const val PaletteRows = 2
+
+/** Space on each side of the color grid, inside the menu. */
+private val PalettePadding = 8.dp
+
+/** The color menu's width: a row of swatch touch targets plus the padding on both sides. */
+private val PaletteWidth = MinTouchTarget * (inkColors.size / PaletteRows) + PalettePadding * 2
 
 /** Brush color used until the user picks one, so they can still draw right away. */
 private val DefaultInkColor = inkColors.first().color
@@ -309,54 +325,71 @@ private fun DrawingToolbar(state: DrawingState, onUndo: () -> Unit, onClear: () 
                         .border(2.dp, outline, CircleShape)
                 )
 
-                // Anchored to this button
+                // Anchored to this button, centered below it
                 DropdownMenu(
                     expanded = state.isPaletteVisible,
                     onDismissRequest = { state.isPaletteVisible = false },
+                    offset = DpOffset(x = (MinTouchTarget - PaletteWidth) / 2, y = 0.dp),
                     shape = RoundedCornerShape(16.dp),
                     containerColor = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(2.dp, outline)
                 ) {
-                    inkColors.forEach { ink ->
-                        val selected = currentColor == ink.color
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
+                    // Swatches only, in a grid of PaletteRows rows. The color name stays
+                    // as each swatch's TalkBack label.
+                    Column(modifier = Modifier.padding(horizontal = PalettePadding)) {
+                        inkColors.chunked(inkColors.size / PaletteRows).forEach { row ->
+                            Row {
+                                row.forEach { ink ->
+                                    val selected = currentColor == ink.color
                                     Box(
                                         modifier = Modifier
-                                            .size(24.dp)
+                                            .size(MinTouchTarget)
                                             .clip(CircleShape)
-                                            .background(ink.color)
-                                            .border(
-                                                width = if (selected) 2.dp else 1.dp,
-                                                color = if (selected) MaterialTheme.colorScheme.primary else outline,
-                                                shape = CircleShape
+                                            .selectable(selected = selected, role = Role.RadioButton) {
+                                                state.color = ink.color
+                                                state.isPaletteVisible = false
+                                            }
+                                            .semantics { contentDescription = ink.name },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        // The selected swatch gets a ring with a gap around it,
+                                        // so the ring never blends into the swatch's own color.
+                                        if (selected) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(44.dp)
+                                                    .border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
                                             )
-                                    )
-                                    Text(
-                                        text = ink.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .background(ink.color)
+                                                .border(1.dp, outline, CircleShape)
+                                        )
+                                    }
                                 }
-                            },
-                            onClick = {
-                                state.color = ink.color
-                                state.isPaletteVisible = false
                             }
-                        )
+                        }
                     }
                 }
             }
 
             // Undo and Clear change this phone's canvas, then tell everyone else's.
             val hasStrokes = state.strokes.isNotEmpty()
-            ToolbarIconButton(R.drawable.ic_undo, "Undo", "Undo last stroke", hasStrokes) { state.undo(); onUndo() }
-            ToolbarIconButton(R.drawable.ic_clear, "Clear", "Clear the canvas", hasStrokes) { state.clear(); onClear() }
+            ToolbarIconButton(
+                icon = R.drawable.ic_undo,
+                name = "Undo",
+                clickLabel = "Undo last stroke",
+                enabled = hasStrokes,
+            ) { state.undo(); onUndo() }
+            ToolbarIconButton(
+                icon = R.drawable.ic_clear,
+                name = "Clear",
+                clickLabel = "Clear the canvas",
+                enabled = hasStrokes,
+            ) { state.clear(); onClear() }
         }
     }
 }
