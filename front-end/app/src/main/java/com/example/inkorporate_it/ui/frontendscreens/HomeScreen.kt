@@ -447,7 +447,7 @@ private val MAX_CONTENT_WIDTH = 420.dp
 
 // Outlines in the bottom half (name, code, Create game, Join, Free Draw) are a bit thicker
 // than the top half's (InkOutlineWidth, 2.5dp).
-private val BOTTOM_OUTLINE_WIDTH = 3.5.dp
+private val BOTTOM_OUTLINE_WIDTH = 4.dp
 
 /*
  * Cleans up a name after the player finishes editing it.
