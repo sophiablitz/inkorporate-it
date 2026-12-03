@@ -63,7 +63,7 @@ import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 import com.example.inkorporate_it.ui.theme.extraBoldFontFamily
 
 /*
- * The Home screen. Three sections, top to bottom (#166):
+ * The Home screen. Three sections, top to bottom:
  * 15% title + settings, 35% avatar + Edit, 50% name, Create game, join with a code, Free Draw.
  * The look (outlines, hard shadows, colors) follows the colorful design.
  *
@@ -179,7 +179,7 @@ fun HomeScreen(
                     InkButton(
                         onClick = onSettings,
                         shape = RoundedCornerShape(15.dp),
-                        shadow = 4.dp, // 4-5dp shadows on Home's buttons (#166)
+                        shadow = 4.dp, // 4-5dp shadows on Home's buttons
                         contentPadding = PaddingValues(0.dp),
                         modifier = Modifier.size(46.dp)
                     ) {
@@ -434,7 +434,7 @@ private fun NameField(
         // end cut into the left-aligned name.
         shape = RoundedCornerShape(18.dp),
         textStyle = MaterialTheme.typography.titleLarge,
-        textAlign = TextAlign.Start, // name on the left, pencil on the right (#166)
+        textAlign = TextAlign.Start, // name on the left, pencil on the right
         outlineWidth = BOTTOM_OUTLINE_WIDTH,
         // Small grey pencil on the right, a hint that the name can be changed.
         trailingIcon = {
@@ -473,7 +473,7 @@ private const val JOIN_CODE_LENGTH = 6
 private val MAX_CONTENT_WIDTH = 420.dp
 
 // Outlines in the bottom half (name, code, Create game, Join, Free Draw) are a bit thicker
-// than the top half's (InkOutlineWidth, 2.5dp), from #166.
+// than the top half's (InkOutlineWidth, 2.5dp).
 private val BOTTOM_OUTLINE_WIDTH = 3.5.dp
 
 // Below this size the blob is smaller than its Edit pill, so Home hides Edit.
