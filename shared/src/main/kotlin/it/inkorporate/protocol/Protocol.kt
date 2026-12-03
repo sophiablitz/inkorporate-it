@@ -112,6 +112,14 @@ sealed class ClientMessage {
     /** Host only, after the game ends: everyone back to the lobby, scores back to 0. */
     @Serializable @SerialName("return_to_lobby")
     data object ReturnToLobby : ClientMessage()
+
+    /**
+     * Host only, while a turn's results show: "we've seen them, keep going". The results
+     * countdown drops to 1 second (time_left 1), then the next turn starts as usual. It's the
+     * End of Round screen's Continue button (#282), and does what the stub's hurryTimer() did.
+     */
+    @Serializable @SerialName("skip_results")
+    data object SkipResults : ClientMessage()
 }
 
 // ---------------------------------------------------------------------------

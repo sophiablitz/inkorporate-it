@@ -135,6 +135,7 @@ class StubServerSocket(
             ClientMessage.StartDrawing -> if (room?.phase == RoomPhase.GETTING_READY && room?.drawerId == ME) beginDrawing()
             is ClientMessage.Chat -> chat(message.text.trim())
             ClientMessage.ReturnToLobby -> backToLobby()
+            ClientMessage.SkipResults -> Unit // a later commit makes the stub skip the results too
 
             ClientMessage.LeaveRoom -> closeRoom(CloseReason.HOST_LEFT)
             ClientMessage.CloseRoom -> closeRoom(CloseReason.HOST_CLOSED)
