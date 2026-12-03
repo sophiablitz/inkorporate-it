@@ -180,7 +180,7 @@ private fun BlobColorSheet(
  * Other screens (Lobby, End of Game) use plain AvatarBlob, with no Edit button.
  *
  * - size: how big the blob is (Home can pass a size that fits the screen).
- *   Below MinBlobSizeForEdit (keyboard open on a short phone) the Edit pill is hidden,
+ *   Below MIN_BLOB_SIZE_FOR_EDIT (keyboard open on a short phone) the Edit pill is hidden,
  *   because it would cover the blob. It comes back when the blob grows again.
  * - onEditClick: runs first when Edit is tapped. Home uses it to clear focus,
  *   so a name still being typed gets saved before the sheet opens.
@@ -203,8 +203,8 @@ fun EditableAvatarBlob(
         AvatarBlob(avatar = avatar, size = size)
 
         // A small pill in the theme's secondaryContainer color (yellow in our theme).
-        // Only when the blob is big enough to fit it (see MinBlobSizeForEdit below).
-        if (size >= MinBlobSizeForEdit) {
+        // Only when the blob is big enough to fit it (see MIN_BLOB_SIZE_FOR_EDIT below).
+        if (size >= MIN_BLOB_SIZE_FOR_EDIT) {
             InkButton(
                 onClick = {
                     onEditClick()          // Home's listener (clears focus, saves the name)
@@ -213,7 +213,7 @@ fun EditableAvatarBlob(
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = inkOnYellow(), // near-black on yellow, in light and dark mode
                 shape = CircleShape,
-                shadow = 3.dp,
+                shadow = 4.dp,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
                 modifier = Modifier.align(Alignment.BottomEnd)
             ) {
@@ -231,7 +231,7 @@ fun EditableAvatarBlob(
             BlobColorSheet(
                 selected = avatar.inkColor,
                 // copy() makes a new Avatar with only the color changed.
-                // The blob uses avatar, so it changes color right away (#119).
+                // The blob uses avatar, so it changes color right away.
                 onPick = { color -> onAvatarChange(avatar.copy(inkColor = color)) },
                 onDismiss = { showColorSheet = false }
             )
@@ -240,7 +240,7 @@ fun EditableAvatarBlob(
 }
 
 // Below this size the blob is smaller than its Edit pill, so EditableAvatarBlob hides Edit.
-private val MinBlobSizeForEdit = 120.dp
+private val MIN_BLOB_SIZE_FOR_EDIT = 120.dp
 
 // dynamicColor = false so the preview shows the team's colors, not wallpaper colors.
 @Preview(showBackground = true, name = "Light, no Edit")
