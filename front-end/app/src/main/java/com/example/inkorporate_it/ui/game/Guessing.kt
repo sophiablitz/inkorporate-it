@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import com.example.inkorporate_it.ui.component.DrawingCanvas
 import com.example.inkorporate_it.ui.component.DrawingState
 import com.example.inkorporate_it.ui.component.GuessChatBubble
 import com.example.inkorporate_it.ui.component.PlayerEntry
+import com.example.inkorporate_it.ui.game.component.GuesserTurnOverlay
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -62,6 +64,8 @@ fun GuessingScreen(
     onSendMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    //Allows Guessers to see who is drawing
+    var showIntro by rememberSaveable { mutableStateOf(true) }
     // Holds the strokes the canvas draws. Guessers can't draw, so it only shows the server's.
     val drawingState = remember { DrawingState() }
     // state.strokes is the whole drawing so far, so replace the list rather than add to it.
@@ -107,6 +111,8 @@ fun GuessingScreen(
         ) {
             // Players list positioned below the info bar with a theme-adaptive border
             GuessingPlayersCard(players = state.players, chat = state.chat)
+            // 2. Composes the overlay only while showIntro is true
+
 
             DrawingCanvas(
                 state = drawingState,
@@ -114,6 +120,13 @@ fun GuessingScreen(
                 // Toolbar shows and touch drawing is enabled when it's my turn & intro is done
                 isDrawing = state.isMyTurnToDraw, // TODO: show word overlay
                 modifier = Modifier.weight(1f)
+            )
+        }
+        if (showIntro) {
+            GuesserTurnOverlay(
+                drawerName = state.players.firstOrNull { it.isDrawing }?.name,
+                durationSeconds = 5,
+                onFinished = { showIntro = false }
             )
         }
 
