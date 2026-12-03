@@ -2,6 +2,7 @@ package com.example.inkorporate_it.ui.component
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -49,5 +50,17 @@ class DrawingCanvasTest {
         compose.onNodeWithContentDescription("Clear").performClick()
         assertEquals(0, state.strokes.size)
         assertEquals(1, clears)
+    }
+
+    @Test
+    fun undoAndClearAreDisabledOnAnEmptyCanvas() {
+        compose.setContent {
+            DrawingCanvas(state = DrawingState(), isDrawing = true, onUndo = { undos++ }, onClear = { clears++ })
+        }
+        compose.onNodeWithContentDescription("Undo").assertIsNotEnabled().performClick()
+        compose.onNodeWithContentDescription("Clear").assertIsNotEnabled().performClick()
+        // Tapping them anyway sends nothing, so guessers never get an undo they don't need.
+        assertEquals(0, undos)
+        assertEquals(0, clears)
     }
 }
