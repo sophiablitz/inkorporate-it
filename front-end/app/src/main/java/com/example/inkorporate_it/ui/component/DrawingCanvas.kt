@@ -2,6 +2,7 @@ package com.example.inkorporate_it.ui.component
 
 import android.content.res.Configuration
 import android.graphics.Matrix
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -18,15 +19,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +61,7 @@ import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
+import com.example.inkorporate_it.R
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 // ---------------------------------------------------------------------------
@@ -337,30 +339,34 @@ private fun DrawingToolbar(state: DrawingState, onUndo: () -> Unit, onClear: () 
 
             // Undo and Clear change this phone's canvas, then tell everyone else's.
             val hasStrokes = state.strokes.isNotEmpty()
-            ToolbarTextButton("Undo", "Undo last stroke", hasStrokes) { state.undo(); onUndo() }
-            ToolbarTextButton("Clear", "Clear the canvas", hasStrokes) { state.clear(); onClear() }
+            ToolbarIconButton(R.drawable.ic_undo, "Undo", "Undo last stroke", hasStrokes) { state.undo(); onUndo() }
+            ToolbarIconButton(R.drawable.ic_clear, "Clear", "Clear the canvas", hasStrokes) { state.clear(); onClear() }
         }
     }
 }
 
-/** A word-only toolbar button, greyed out when it can't be used. */
+/** An icon-only toolbar button, greyed out when it can't be used. [name] is what TalkBack reads. */
 @Composable
-private fun ToolbarTextButton(text: String, clickLabel: String, enabled: Boolean, onClick: () -> Unit) {
+private fun ToolbarIconButton(
+    @DrawableRes icon: Int,
+    name: String,
+    clickLabel: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
     val outline = MaterialTheme.colorScheme.onSurface
     Box(
         modifier = Modifier
-            .heightIn(min = MinTouchTarget)
-            .widthIn(min = MinTouchTarget)
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .size(MinTouchTarget)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = clickLabel, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = if (enabled) outline else outline.copy(alpha = 0.38f)
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = name,
+            modifier = Modifier.size(28.dp),
+            tint = if (enabled) outline else outline.copy(alpha = 0.38f)
         )
     }
 }

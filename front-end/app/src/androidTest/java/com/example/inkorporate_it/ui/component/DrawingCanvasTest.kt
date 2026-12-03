@@ -3,7 +3,7 @@ package com.example.inkorporate_it.ui.component
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.inkorporate_it.ui.game.createInkStroke
@@ -38,7 +38,7 @@ class DrawingCanvasTest {
     @Test
     fun undoRemovesTheNewestStrokeAndTellsTheGame() {
         val state = showCanvas()
-        compose.onNodeWithText("Undo").performClick()
+        compose.onNodeWithContentDescription("Undo").performClick()
         assertEquals(1, state.strokes.size)
         assertEquals(1, undos)
     }
@@ -46,7 +46,7 @@ class DrawingCanvasTest {
     @Test
     fun clearEmptiesTheCanvasAndTellsTheGame() {
         val state = showCanvas()
-        compose.onNodeWithText("Clear").performClick()
+        compose.onNodeWithContentDescription("Clear").performClick()
         assertEquals(0, state.strokes.size)
         assertEquals(1, clears)
     }
