@@ -141,6 +141,7 @@ fun GameScreen(
         onSendStrokes = viewModel::onSendStrokes,
         onClearCanvas = viewModel::onClearCanvas,
         onUndo = viewModel::onUndo,
+        onStartDrawing = viewModel::onStartDrawing,
         onContinueGame = viewModel::onStartNextRound,
         onCloseRoom = viewModel::onCloseRoom,
         onGoToLobby = viewModel::onGoToLobby,
@@ -159,6 +160,7 @@ fun GameScreen(
     onSendStrokes: (List<Stroke>) -> Unit,  // for DrawingScreen
     onClearCanvas: () -> Unit,  // for DrawingScreen
     onUndo: () -> Unit, // for DrawingScreen
+    onStartDrawing: () -> Unit, // for DrawingScreen's getting-ready overlay: the drawer tapped Start
     onContinueGame: () -> Unit,  // for EndOfRound host to continue came after a round
     onCloseRoom: () -> Unit,  // for EndOfGame host to close a room
     onGoToLobby: () -> Unit,  // for EndOfGame host to return to lobby in same room
@@ -190,8 +192,8 @@ fun GameScreen(
                 modifier = modifier,
             )
 
-            GamePhase.Drawing -> if (state.isMyTurnToDraw) {
-                DrawingScreen(state, onSendStrokes, onClearCanvas, onUndo, modifier)
+            GamePhase.GettingReady, GamePhase.Drawing -> if (state.isMyTurnToDraw) {
+                DrawingScreen(state, onSendStrokes, onClearCanvas, onUndo, onStartDrawing, modifier)
             } else {
                 GuessingScreen(state, onSendMessage, modifier)
             }
@@ -277,7 +279,7 @@ private fun TopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                GamePhase.Drawing ->
+                GamePhase.GettingReady, GamePhase.Drawing ->
                     if (state.isMyTurnToDraw) {
                         Column(
                             modifier = Modifier.weight(1f),
@@ -330,7 +332,7 @@ private fun TopBar(
             }
 
             Spacer(Modifier.width(12.dp))
-            if (state.phase == GamePhase.Drawing || state.phase == GamePhase.RoundOver) {
+            if (state.phase == GamePhase.GettingReady || state.phase == GamePhase.Drawing || state.phase == GamePhase.RoundOver) {
                 RoundAndTimer(state.round, state.totalRounds, state.secondsLeft)
             } else {
                 Text(
@@ -423,6 +425,7 @@ private fun GameScreenPreview(state: GameUiState) {
                 onSendStrokes = {},
                 onClearCanvas = {},
                 onUndo = {},
+                onStartDrawing = {},
                 onContinueGame = {},
                 onCloseRoom = {},
                 onGoToLobby = {},

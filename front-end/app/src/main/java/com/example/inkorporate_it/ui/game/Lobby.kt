@@ -46,8 +46,8 @@ import com.example.inkorporate_it.ui.component.InkOutlineWidth
 import com.example.inkorporate_it.ui.component.PlayerEntry
 import com.example.inkorporate_it.ui.component.dotGrid
 import com.example.inkorporate_it.ui.component.inkOnYellow
-import com.example.inkorporate_it.ui.frontendscreens.bolder
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
+import com.example.inkorporate_it.ui.theme.bolder
 import kotlinx.coroutines.launch
 
 private const val MAX_PLAYERS = 8
@@ -65,7 +65,7 @@ fun LobbyScreen(
     val clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
-    // Same theme, but every text style a bit bolder, like Home (Home's bolder()).
+    // Same theme, but every text style a bit bolder, like Home (bolder() in Type.kt).
     MaterialTheme(typography = MaterialTheme.typography.bolder()) {
         Surface(
             modifier = modifier.fillMaxSize(),
