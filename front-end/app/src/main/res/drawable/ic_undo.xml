@@ -1,0 +1,10 @@
+<!-- Undo: a three-quarter circle ending in an arrowhead that points left, drawn for this app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:height="24dp" android:tint="#000000" android:viewportHeight="24" android:viewportWidth="24" android:width="24dp">
+
+    <!-- The arc: from the left side, around the bottom and right, up to the top. -->
+    <path android:pathData="M5,13a7,7 0 1,0 7,-7" android:strokeColor="@android:color/white" android:strokeLineCap="round" android:strokeWidth="2.4"/>
+
+    <!-- The arrowhead on the arc's top end. -->
+    <path android:fillColor="@android:color/white" android:pathData="M13,1.5L13,10.5L7,6z" android:strokeColor="@android:color/white" android:strokeLineJoin="round" android:strokeWidth="0.8"/>
+
+</vector>

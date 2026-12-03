@@ -215,4 +215,29 @@ class StubServerSocketTest {
         awaitSlow(RoomPhase.GETTING_READY) // the next turn, a second later, not 6
         slowScope.cancel()
     }
+
+    @Test
+    fun skipResultsOnlySkipsTheResults() = runBlocking {
+        // Same slow clock as above: a skipped step takes 0.4 s, a full one takes 2 s or more.
+        val slowScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val slow = StubServerSocket(slowScope, millisPerSecond = 400)
+        val slowClient = GameClient(slow, slowScope)
+        suspend fun awaitSlow(phase: RoomPhase) = withTimeout(1_000) {
+            while (slowClient.state.value.phase != phase) delay(5)
+        }
+
+        slowClient.createRoom("Jorge", Avatar())
+        slowClient.startGame()
+        slowClient.startDrawing()
+        awaitSlow(RoomPhase.DRAWING)
+        slowClient.skipResults() // while drawing: like the real server, nothing happens
+        assertEquals(StubServerSocket.TURN_SECONDS, slowClient.state.value.secondsLeft)
+
+        slow.hurryTimer()
+        awaitSlow(RoomPhase.TURN_OVER)
+        slowClient.skipResults() // the host's Continue button
+        assertEquals(1, slowClient.state.value.secondsLeft)
+        awaitSlow(RoomPhase.GETTING_READY) // the next turn, a second later, not 6
+        slowScope.cancel()
+    }
 }

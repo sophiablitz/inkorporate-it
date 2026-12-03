@@ -98,8 +98,13 @@ class GameViewModel(
         viewModelScope.launch { client.startDrawing() }
     }
 
-    /** Does nothing: the next turn starts by itself. Remove it once GameScreen stops passing it on. */
-    fun onStartNextRound() = Unit
+    /**
+     * The host's Continue button on the End of Round screen (#282): skip the rest of the
+     * results. The next turn starts a second later. If nobody taps it, it starts on its own.
+     */
+    fun onStartNextRound() {
+        viewModelScope.launch { client.skipResults() }
+    }
 
     /** The host's call to return to the lobby to start a new game. */
     fun onGoToLobby() {
