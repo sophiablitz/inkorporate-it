@@ -2,6 +2,13 @@ package com.example.inkorporate_it.ui.game
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.ink.brush.Brush
+import androidx.ink.brush.InputToolType
+import androidx.ink.brush.StockBrushes
+import androidx.ink.brush.compose.createWithComposeColor
+import androidx.ink.strokes.MutableStrokeInputBatch
+import androidx.ink.strokes.Stroke
+import androidx.ink.strokes.StrokeInput
 import com.example.inkorporate_it.model.Avatar
 
 /*
@@ -14,9 +21,10 @@ import com.example.inkorporate_it.model.Avatar
  * The fields are already worked out for the screen (isMyTurnToDraw, wordHint),
  * so composables never have to compare player ids or hide the word themselves.
  *
- * NOT FINAL: GamePlayer, Stroke and ChatMessage are UI-side placeholders.
- * The shared protocol models (shared/.../protocol/Models.kt) are still empty;
- * once they exist, GameViewModel converts them into these types.
+ * GamePlayer and ChatMessage are the screen's versions of the shared protocol models
+ * (shared/.../protocol/Models.kt). Strokes are Jetpack Ink strokes, so DrawingCanvas can
+ * draw them as they are. GameViewModel converts between them (GameSession.toUiState() and
+ * onSendStrokes), so composables never see the protocol.
  */
 data class GameUiState(
     val phase: GamePhase = GamePhase.Waiting,
@@ -31,10 +39,12 @@ data class GameUiState(
     val strokes: List<Stroke> = emptyList(),
     val chat: List<ChatMessage> = emptyList(),
     val errorMessage: String? = null,
+    val isJoining: Boolean = false,          // true until the server answers create_room or join_room
+    val joinFailedMessage: String? = null,  // set when creating or joining failed: leave the game and show it on Home
 )
 
 /** Where the game is. Most of the screen stays the same in every phase. */
-enum class GamePhase { Waiting, Drawing, RoundOver, GameOver }
+enum class GamePhase { Waiting, Drawing, RoundOver, GameOver, None }
 
 /** One player as the game screen shows them. */
 data class GamePlayer(
@@ -44,13 +54,7 @@ data class GamePlayer(
     val isHost: Boolean = false,
     val isDrawing: Boolean = false,
     val hasGuessed: Boolean = false,
-)
-
-/** One continuous line on the canvas: the points a finger passed through. */
-data class Stroke(
-    val points: List<Offset>,
-    val color: Color,
-    val width: Float = 8f,
+    val pointsThisTurn: Int = 0, // this player's points from the last turn. Each player in the list has their own.
 )
 
 /** One line in the chat. */
@@ -66,9 +70,35 @@ val previewPlayers = listOf(
     GamePlayer(name = "Ismael", score = 0),
 )
 
+/** An ink stroke through [points], drawn with a marker of this [color] and [width]. */
+fun createInkStroke(
+    points: List<Offset>,
+    color: Color,
+    width: Float = 8f
+): Stroke {
+    val brush = Brush.createWithComposeColor(
+        family = StockBrushes.marker(),
+        color = color,
+        size = width,
+        epsilon = 0.1f,
+    )
+    val inputs = MutableStrokeInputBatch()
+    val reusableInput = StrokeInput()
+    points.forEachIndexed { index, point ->
+        reusableInput.update(
+            toolType = InputToolType.TOUCH,
+            x = point.x,
+            y = point.y,
+            elapsedTimeMillis = index * 16L // arbitrary value. later use real time.
+        )
+        inputs.add(reusableInput)
+    }
+    return Stroke(brush, inputs)
+}
+
 val previewStrokes = listOf(
     // A rough house: walls, then a roof.
-    Stroke(
+    createInkStroke(
         points = listOf(
             Offset(200f, 500f),
             Offset(200f, 300f),
@@ -78,7 +108,7 @@ val previewStrokes = listOf(
         ),
         color = Color(0xFF3B4FE0),
     ),
-    Stroke(
+    createInkStroke(
         points = listOf(Offset(170f, 310f), Offset(350f, 160f), Offset(530f, 310f)),
         color = Color(0xFFA626A2),
         width = 12f,
