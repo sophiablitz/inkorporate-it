@@ -339,8 +339,18 @@ private fun DrawingToolbar(state: DrawingState, onUndo: () -> Unit, onClear: () 
 
             // Undo and Clear change this phone's canvas, then tell everyone else's.
             val hasStrokes = state.strokes.isNotEmpty()
-            ToolbarIconButton(R.drawable.ic_undo, "Undo", "Undo last stroke", hasStrokes) { state.undo(); onUndo() }
-            ToolbarIconButton(R.drawable.ic_clear, "Clear", "Clear the canvas", hasStrokes) { state.clear(); onClear() }
+            ToolbarIconButton(
+                icon = R.drawable.ic_undo,
+                name = "Undo",
+                clickLabel = "Undo last stroke",
+                enabled = hasStrokes,
+            ) { state.undo(); onUndo() }
+            ToolbarIconButton(
+                icon = R.drawable.ic_clear,
+                name = "Clear",
+                clickLabel = "Clear the canvas",
+                enabled = hasStrokes,
+            ) { state.clear(); onClear() }
         }
     }
 }
