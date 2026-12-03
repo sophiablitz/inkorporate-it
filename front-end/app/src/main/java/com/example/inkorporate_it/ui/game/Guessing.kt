@@ -172,8 +172,10 @@ fun GuessingPlayersCard(
     chat: List<ChatMessage>,
     modifier: Modifier = Modifier,
 ) {
-    // Latest chat line per sender, so each player shows their most recent guess.
-    val latestBySender = chat.associate { it.sender to it.text }
+    // Latest chat line per sender, so each player shows their most recent guess. Keyed by
+    // the sender's id, not their name, so two players with the same name each get their own
+    // bubble (#259). Lines from the game itself have no sender and get no bubble.
+    val latestBySender = chat.filter { it.senderId != null }.associate { it.senderId to it.text }
     val isDark = isSystemInDarkTheme()
     val borderColor = if (isDark) Color.White else Color.Black
     val contentColor = if (isDark) Color.White else Color.Black
@@ -200,7 +202,7 @@ fun GuessingPlayersCard(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        val message = latestBySender[player.name]
+                        val message = latestBySender[player.id]
                         if (message != null && !player.hasGuessed) {
                             GuessChatBubble(text = message)
                         } else {

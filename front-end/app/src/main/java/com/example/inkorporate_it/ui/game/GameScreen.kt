@@ -147,7 +147,6 @@ fun GameScreen(
         onGoToLobby = viewModel::onGoToLobby,
         onLeave = askToLeave,
         onStubPhase = viewModel::stubSetPhase,
-        currentPlayerName = username,
         modifier = modifier,
     )
 }
@@ -167,7 +166,6 @@ fun GameScreen(
     onLeave: () -> Unit,  // for player to leave a game
     onStubPhase: (phase: GamePhase, isMyTurnToDraw: Boolean) -> Unit, // STUB: placeholder buttons
     modifier: Modifier = Modifier,
-    currentPlayerName: String = "",  // this phone's name, so End of game can highlight its row
 ) {
     // Waiting for the server to answer create_room or join_room. Without this, an empty
     // lobby shows, and stays if the join fails (#232). Back still offers to leave.
@@ -205,7 +203,6 @@ fun GameScreen(
                 onCloseRoom = onCloseRoom,
                 onGoToLobby = onGoToLobby,
                 modifier = modifier,
-                currentPlayerName = currentPlayerName,
                 onStubPhase = onStubPhase,
             )
 
