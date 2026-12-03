@@ -38,12 +38,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -102,14 +104,15 @@ private val sizeOptions = listOf(
  * Everything the drawing needs to remember: the finished strokes plus the tool settings.
  *
  * The caller owns it and passes it to [DrawingCanvas]. To keep the drawing when the screen
- * rotates, create it inside a ViewModel (a plain `remember { DrawingState() }` is lost on
- * rotation, because the Activity is recreated). A game screen can also read or fill
- * [strokes] directly, for example with the strokes the server sent.
+ * rotates, create it with `rememberSaveable(saver = DrawingState.saver(...))` (a plain
+ * `remember { DrawingState() }` is lost on rotation, because the Activity is recreated).
+ * A game screen can also read or fill [strokes] directly, for example with the strokes
+ * the server sent.
  */
 @Stable
-class DrawingState(initialSize: Float = 12f) {
+class DrawingState(initialSize: Float = 12f, initialStrokes: List<Stroke> = emptyList()) {
 
-    val strokes = mutableStateListOf<Stroke>()
+    val strokes = mutableStateListOf<Stroke>().apply { addAll(initialStrokes) }
 
     /** Default color starts as Black. */
     var color by mutableStateOf<Color?>(DefaultInkColor)
@@ -125,6 +128,19 @@ class DrawingState(initialSize: Float = 12f) {
 
     fun clear() {
         strokes.clear()
+    }
+
+    companion object {
+        /**
+         * For `rememberSaveable`: keeps the color and brush size when the screen rotates.
+         * Strokes are too big to save this way, so the restored state starts from [strokes].
+         */
+        fun saver(strokes: List<Stroke>) = listSaver<DrawingState, Any?>(
+            save = { listOf(it.color?.toArgb(), it.size) },
+            restore = { saved ->
+                DrawingState(saved[1] as Float, strokes).apply { color = (saved[0] as Int?)?.let { Color(it) } }
+            },
+        )
     }
 }
 
