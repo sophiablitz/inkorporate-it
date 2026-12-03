@@ -76,6 +76,7 @@ fun AvatarBlob(
     val pencilFill = MaterialTheme.colorScheme.primary
     val guessedOutline = if (isSystemInDarkTheme()) guessedGreenDark else guessedGreenLight
     val blobOutline = if (showAsGuessed) guessedOutline else outline
+    val blobOutlineWidth = if (showAsGuessed) 10f else 4f
 
     val description = buildString {
         append("Player avatar")
@@ -92,7 +93,7 @@ fun AvatarBlob(
             val unit = this.size.width / DESIGN_SIZE
             // Draw in design units from the top-left corner (pivot = Offset.Zero).
             scale(scale = unit, pivot = Offset.Zero) {
-                drawBlob(inkColor = avatar.inkColor, outline = blobOutline)
+                drawBlob(inkColor = avatar.inkColor, outlineColor = blobOutline, outlineWidth = blobOutlineWidth)
                 if (showCrown) {
                     drawCrown(fill = crownFill, outline = outline)
                 }
@@ -180,15 +181,15 @@ private val FaceInk = onSurfaceLight
 - Draws the blob in design units (0 to 200). Called inside scale(), so
 - all positions and line widths grow and shrink with the blob's size.
  */
-private fun DrawScope.drawBlob(inkColor: Color, outline: Color) {
+private fun DrawScope.drawBlob(inkColor: Color, outlineColor: Color, outlineWidth: Float) {
     // 1. Shadow: the same shape, 7 units lower, filled with the outline color.
     translate(top = 7f) {
-        drawPath(BlobPath, color = outline)
+        drawPath(BlobPath, color = outlineColor, style = Stroke(width = outlineWidth))
     }
 
     // 2. The blob: filled with the player's ink color, then a 4-unit outline on top.
     drawPath(BlobPath, color = inkColor)
-    drawPath(BlobPath, color = outline, style = Stroke(width = 4f))
+    drawPath(BlobPath, color = outlineColor, style = Stroke(width = outlineWidth))
 
     // 3. Eyes: white circles (radius 16) with a 3-unit outline.
     for (eyeCenter in listOf(Offset(72f, 92f), Offset(128f, 92f))) {
