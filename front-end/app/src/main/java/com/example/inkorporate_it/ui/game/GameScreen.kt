@@ -196,7 +196,7 @@ fun GameScreen(
                 GuessingScreen(state, onSendMessage, modifier)
             }
 
-            GamePhase.RoundOver -> EndOfRoundScreen(state, onContinueGame, modifier, currentPlayerName = currentPlayerName)
+            GamePhase.RoundOver -> EndOfRoundScreen(state, onContinueGame, modifier)
 
             GamePhase.GameOver -> EndOfGameScreen(
                 state = state,

@@ -34,7 +34,6 @@ fun EndOfRoundScreen(
     state: GameUiState,
     onContinueGame: () -> Unit,
     modifier: Modifier = Modifier,
-    currentPlayerName: String = "",
 ) {
     val drawerName = state.players.firstOrNull { it.isDrawing }?.name
     // Sort players by total score descending
@@ -74,7 +73,6 @@ fun EndOfRoundScreen(
             // Result rows for each player
             PlayerResultsList(
                 players = ranked,
-                currentPlayerName = currentPlayerName,
                 textScale = textScale,
                 modifier = Modifier
                     .weight(65f)
@@ -147,7 +145,6 @@ fun Title(
 @Composable
 private fun PlayerResultsList(
     players: List<GamePlayer>,
-    currentPlayerName: String,
     textScale: Float,
     modifier: Modifier = Modifier,
 ) {
@@ -162,12 +159,16 @@ private fun PlayerResultsList(
                 score = player.score,
                 avatar = player.avatar,
                 rowHeight = 46.dp,
-                isMe = player.name == currentPlayerName,
+                // By id, not name, so two players with the same name never both get "You" (#259).
+                isMe = player.isMe,
                 textScale = textScale,
             )
         }
     }
 }
+
+// The preview players, with Jerry (p2) as this phone, so the previews show the "You" pill.
+private val previewRoundPlayers = previewPlayers.map { it.copy(isMe = it.id == "p2") }
 
 @Composable
 private fun EndOfRoundPreview() {
@@ -178,10 +179,10 @@ private fun EndOfRoundPreview() {
                     phase = GamePhase.RoundOver,
                     round = 1,
                     totalRounds = 3,
-                    isHost = true
+                    isHost = true,
+                    players = previewRoundPlayers,
                 ),
                 onContinueGame = {},
-                currentPlayerName = "Jerry"
             )
         }
     }
@@ -201,10 +202,10 @@ fun EndOfRoundScreenGuesserPreview() {
                     phase = GamePhase.RoundOver,
                     round = 1,
                     totalRounds = 3,
-                    isHost = false
+                    isHost = false,
+                    players = previewRoundPlayers,
                 ),
                 onContinueGame = {},
-                currentPlayerName = "Jerry"
             )
         }
     }
