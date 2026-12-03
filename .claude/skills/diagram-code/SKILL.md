@@ -41,7 +41,7 @@ a PR).
 |---|---|---|
 | File or folder path | that file / every `.kt` file in the folder, plus the server's entry point (`back-end/server/src/main/kotlin/main.kt` and `Application.kt`) when it is server code | current checkout |
 | Feature ("guessing", "late joiners", "Home screen") | Grep `front-end/`, `back-end/`, `shared/` for the feature's words, `@SerialName` message names and screen names; confirm the file list with the user if it is more than ~10 files | current checkout |
-| Branch name | files from `git diff --name-status origin/main...<branch>` plus the files they call | `<branch>` (or `origin/<branch>`) |
+| Branch name | after `git fetch origin --quiet`: files from `git diff --name-status origin/main...origin/<branch>` plus the files they call | `origin/<branch>` (or the local `<branch>` for unpushed work) |
 | PR number | files from the PR, plus the files they call | `refs/diagram/pr-<N>` |
 
 **If a path is not in the current checkout**, it may live on another branch
@@ -52,21 +52,37 @@ git fetch origin --quiet
 ```
 
 ```bash
-git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin | while read r; do git cat-file -e "$r:<path>" 2>/dev/null && echo "$r"; done
+git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin | grep -v '^origin$' | while read r; do git cat-file -e "$r:<path>" 2>/dev/null && echo "$r"; done
 ```
+
+(The `grep -v` drops `origin/HEAD`, which prints as plain `origin` and would
+list `main` twice.)
 
 If more than one ref has it, ask which one (recommend `origin/main` if it is
 there, else the most recently updated branch:
 `git log -1 --format='%cr' <ref>`).
 
-**For a branch or PR**, collect the change list and keep the ref:
+**For a branch or PR**, first update `origin/main` and the other remote
+branches, so the diff below shows only this work and not other people's
+newer merges:
+
+```bash
+git fetch origin --quiet
+```
+
+For a branch, use `origin/<branch>` unless the user means their own local
+branch with work they haven't pushed.
+
+For a PR, collect the change list and keep the ref. The `+` lets the fetch
+replace a `refs/diagram/pr-<N>` left over from an earlier run, even if the PR
+was rebased since:
 
 ```bash
 gh pr view <N> --json number,title,author,headRefName,baseRefName,files,url
 ```
 
 ```bash
-git fetch origin "pull/<N>/head:refs/diagram/pr-<N>"
+git fetch origin "+pull/<N>/head:refs/diagram/pr-<N>"
 ```
 
 ```bash
