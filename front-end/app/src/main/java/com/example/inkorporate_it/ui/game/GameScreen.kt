@@ -202,6 +202,7 @@ fun GameScreen(
                 state = state,
                 onCloseRoom = onCloseRoom,
                 onGoToLobby = onGoToLobby,
+                onBackToHome = onLeave, // same as the Leave button: asks "Leave the game?" first
                 modifier = modifier,
                 currentPlayerName = currentPlayerName,
                 onStubPhase = onStubPhase,

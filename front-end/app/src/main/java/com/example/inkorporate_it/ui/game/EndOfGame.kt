@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,13 +57,16 @@ import com.example.inkorporate_it.ui.component.inkOnYellow
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 /*
- * The last screen of a game: the final leaderboard (issue #132).
+ * The last screen of a game: the final leaderboard (issue #132) and
+ * the Back to the lobby and Back to home buttons (issue #133).
  *
  * Top to bottom, the height is split by weight (no fixed sizes, no scrolling):
  *   12%  title: "Game over!" and "{winner} wins!"
  *   34%  podium: places 2, 1, 3
  *   32%  list: places 4 to 8
- *   22%  buttons (Play again / Leave come in issue #133; for now Sophia's stub button)
+ *   22%  "Back to the lobby" and "Back to home" buttons (everyone gets both)
+ *
+ * - onBackToHome: leave the game for Home. GameScreen passes its Leave (with the dialog).
  *
  * NOT DESIGNED YET (ask the team, don't add rules here without them):
  * - Ties: players with the same score keep their list order and still get different places.
@@ -77,6 +81,7 @@ fun EndOfGameScreen(
     state: GameUiState,
     onCloseRoom: () -> Unit,
     onGoToLobby: () -> Unit,
+    onBackToHome: () -> Unit,
     modifier: Modifier = Modifier,
     currentPlayerName: String = "",
     /* STUB: placeholder -- remove once connected*/
@@ -131,16 +136,41 @@ fun EndOfGameScreen(
                     .weight(32f)
                     .fillMaxWidth(),
             )
-            Box(
+            // Issue #133: two buttons, stacked, shown to everyone (not only the host).
+            Column(
                 modifier = Modifier
                     .weight(22f)
                     .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
-                // STUB (Sophia's): lets the team walk back to the lobby until the real
-                // Play again / Leave buttons (issue #133) and the server exist.
-                InkButton(onClick = { onStubPhase(GamePhase.Waiting, false) }) {
-                    Text("Back to the lobby")
+                // 1. Back to the lobby: the main action (blue).
+                InkButton(
+                    onClick = {
+                        onGoToLobby() // the real call (still a TODO in GameViewModel: no server yet)
+                        // STUB (Sophia's): switches this phone to the lobby until the server
+                        // does it. Remove together with onStubPhase.
+                        onStubPhase(GamePhase.Waiting, false)
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary, // main action, like Home's Create game
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp), // at least 52dp; taller if big phone text needs room
+                ) {
+                    Text("Back to the lobby", style = semiBold(22.sp * textScale))
+                }
+
+                // 2. Back to home: white, like Home's Free Draw. GameScreen passes its
+                // Leave here, so the "Leave the game?" dialog shows first.
+                InkButton(
+                    onClick = onBackToHome,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                ) {
+                    Text("Back to home", style = semiBold(20.sp * textScale))
                 }
             }
         }
@@ -462,6 +492,7 @@ private fun EndOfGamePreview() {
                 state = GameUiState(phase = GamePhase.GameOver, players = previewFinalPlayers),
                 onCloseRoom = {},
                 onGoToLobby = {},
+                onBackToHome = {},
                 currentPlayerName = "Jerry",
                 onStubPhase = { _, _ -> },
             )
