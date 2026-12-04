@@ -21,6 +21,8 @@ data class GameSession(
     val strokes: List<StrokePart> = emptyList(),   // this turn's canvas, oldest first, one entry per stroke
     val chat: List<ChatEntry> = emptyList(),       // this turn's chat, oldest first
     val turnScores: Map<String, Int> = emptyMap(), // playerId to points from the last turn
+    val roundScores: Map<String, Int> = emptyMap(), // playerId to points from this round's turns so far
+    val roundScoresRound: Int = 0,                  // the round roundScores belongs to
     val closedReason: CloseReason? = null,         // set when the room closes
     val error: GameError? = null,                  // the last thing that went wrong, to show once
 ) {
@@ -36,6 +38,7 @@ data class GameSession(
                 // Back in the lobby: no turn, so nothing on the canvas.
                 room = message.room, word = null,
                 strokes = emptyList(), chat = emptyList(), turnScores = emptyMap(),
+                roundScores = emptyMap(), roundScoresRound = 0,
             )
             else -> copy(room = message.room)
         }
@@ -60,6 +63,8 @@ data class GameSession(
             word = message.word, // revealed to everyone
             secondsLeft = 0,
             turnScores = message.turnScores,
+            roundScores = addToRound(message.room.round, message.turnScores),
+            roundScoresRound = message.room.round,
         )
 
         is ServerMessage.GameEnd -> copy(room = message.room, word = null, secondsLeft = 0)
@@ -73,6 +78,15 @@ data class GameSession(
         if (index < 0) return copy(strokes = strokes + part)
         val joined = strokes[index].let { it.copy(points = it.points + part.points, done = part.done) }
         return copy(strokes = strokes.toMutableList().also { it[index] = joined })
+    }
+
+    /**
+     * roundScores plus [turnScores]. The first turn_end of a new [round] starts the
+     * tally over, so it only ever holds this round's points.
+     */
+    private fun addToRound(round: Int, turnScores: Map<String, Int>): Map<String, Int> {
+        val soFar = if (round == roundScoresRound) roundScores else emptyMap()
+        return (soFar.keys + turnScores.keys).associateWith { (soFar[it] ?: 0) + (turnScores[it] ?: 0) }
     }
 
     /** A player's name, from their id. */

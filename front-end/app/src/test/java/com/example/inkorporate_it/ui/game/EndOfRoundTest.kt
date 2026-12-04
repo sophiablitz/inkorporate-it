@@ -9,8 +9,25 @@ class EndOfRoundTest {
 
     @Test
     fun rowsShrinkSoEightPlayersFit() {
-        // 379dp: 3dp of shadow and 7 gaps of 8dp (56dp) leave 320dp, so 8 rows of 40dp.
-        assertEquals(40.dp, endOfRoundRowHeight(379.dp))
+        // 376dp: 7 gaps of 8dp (56dp) leave 320dp, so 8 rows of 40dp.
+        assertEquals(40.dp, endOfRoundRowHeight(376.dp))
+    }
+
+    @Test
+    fun midRoundOrdersByTheTurnsPoints() {
+        val leader = GamePlayer("Mia", score = 900, pointsThisTurn = 0, pointsThisRound = 300)
+        val guesser = GamePlayer("Sam", score = 100, pointsThisTurn = 150, pointsThisRound = 150)
+        assertEquals(listOf(guesser, leader), endOfRoundOrder(listOf(leader, guesser), roundIsOver = false))
+    }
+
+    @Test
+    fun lastTurnOfTheRoundOrdersByTheRoundsPoints() {
+        val leader = GamePlayer("Mia", score = 900, pointsThisTurn = 0, pointsThisRound = 300)
+        val guesser = GamePlayer("Sam", score = 100, pointsThisTurn = 150, pointsThisRound = 150)
+        val tied = GamePlayer("Leo", score = 50, pointsThisTurn = 10, pointsThisRound = 150)
+        // Sam and Leo tie on the round: Sam joined first, so Sam stays ahead.
+        val joinOrder = listOf(guesser, tied, leader)
+        assertEquals(listOf(leader, guesser, tied), endOfRoundOrder(joinOrder, roundIsOver = true))
     }
 
     @Test
