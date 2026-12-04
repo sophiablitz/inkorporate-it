@@ -141,4 +141,20 @@ class GameViewModelTest {
     fun aBadColorIsBlack() {
         assertEquals(Color.Black, hexToColor("not a color"))
     }
+
+    @Test
+    fun drawersAreTrackedEachRoundAndStartOverInTheLobby() {
+        var drawers = DrawersThisRound()
+        fun step(phase: GamePhase, round: Int, drawerId: String?): Set<String> {
+            drawers = drawers.next(phase, round, drawerId)
+            return drawers.ids
+        }
+
+        assertEquals(setOf("p1"), step(GamePhase.GettingReady, round = 1, drawerId = "p1"))
+        assertEquals(setOf("p1"), step(GamePhase.Drawing, round = 1, drawerId = "p1")) // same turn
+        assertEquals(setOf("p1"), step(GamePhase.RoundOver, round = 1, drawerId = "p1"))
+        assertEquals(setOf("p1", "p2"), step(GamePhase.GettingReady, round = 1, drawerId = "p2"))
+        assertEquals(setOf("p3"), step(GamePhase.GettingReady, round = 2, drawerId = "p3")) // new round
+        assertEquals(emptySet<String>(), step(GamePhase.Waiting, round = 0, drawerId = null)) // lobby
+    }
 }
