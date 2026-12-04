@@ -1,10 +1,14 @@
 package com.example.inkorporate_it.ui.theme
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import com.example.inkorporate_it.R
 
 // Sniglet Regular (400), bundled in res/font so it works offline and on phones
@@ -70,3 +74,16 @@ fun Typography.bolder(): Typography {
         labelSmall = labelSmall.semiBold()
     )
 }
+
+/*
+ * The theme's Sniglet at a given size, with fake bold (SemiBold).
+ * Sniglet has no SemiBold file, so Android draws Regular a bit thicker.
+ * Used by ResultRow and End of Game. It was copied into both files before, so it lives here once.
+ */
+@Composable
+internal fun semiBold(size: TextUnit): TextStyle =
+    MaterialTheme.typography.bodyLarge.copy(
+        fontSize = size,
+        lineHeight = 1.1.em,
+        fontWeight = FontWeight.SemiBold,
+    )
