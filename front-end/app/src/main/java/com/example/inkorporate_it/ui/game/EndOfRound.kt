@@ -64,9 +64,10 @@ fun EndOfRoundScreen(
                 round = state.round,
                 totalRounds = state.totalRounds,
                 drawerName = drawerName,
+                word = state.wordHint,
                 textScale = textScale,
                 modifier = Modifier
-                    .weight(15f)
+                    .weight(20f)
                     .fillMaxWidth(),
             )
 
@@ -75,7 +76,7 @@ fun EndOfRoundScreen(
                 players = ranked,
                 textScale = textScale,
                 modifier = Modifier
-                    .weight(65f)
+                    .weight(60f)
                     .fillMaxWidth(),
             )
 
@@ -107,6 +108,7 @@ private fun Title(
     round: Int,
     totalRounds: Int,
     drawerName: String?,
+    word: String,
     textScale: Float,
     modifier: Modifier = Modifier
 ) {
@@ -132,6 +134,17 @@ private fun Title(
             color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center,
         )
+
+        // The word everyone was guessing. When the turn ends, the server reveals it to every
+        // player, so wordHint holds the whole word here, not blanks.
+        if (word.isNotBlank()) {
+            Text(
+                text = "The word was: $word",
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp * textScale),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -180,6 +193,7 @@ private fun EndOfRoundPreview() {
                     totalRounds = 3,
                     isHost = true,
                     players = previewRoundPlayers,
+                    wordHint = "barn",
                 ),
                 onContinueGame = {},
             )
@@ -203,6 +217,7 @@ fun EndOfRoundScreenGuesserPreview() {
                     totalRounds = 3,
                     isHost = false,
                     players = previewRoundPlayers,
+                    wordHint = "barn",
                 ),
                 onContinueGame = {},
             )
