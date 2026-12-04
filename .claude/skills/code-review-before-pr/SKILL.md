@@ -98,6 +98,28 @@ in the background first, since it takes a few minutes:
   `*.aab`, `*.jks`, `*.keystore`, `google-services.json`, `.env`, and any API key,
   password, token, or personal IP address in the code. Treat secrets as **Must fix**
   and explain how to remove them before pushing.
+- **Code comments.** Comments must not be conversational or mention PRs, issues,
+  or branches (rubric: "Code comments"). Find candidates in the changed files with
+  these searches, then read each hit and keep only real comments on lines this
+  branch added or changed:
+
+  ```bash
+  { git diff --name-only --diff-filter=AM origin/main...HEAD; git diff --name-only --diff-filter=AM HEAD; git ls-files --others --exclude-standard; } | sort -u | grep -v '\.md$' > "$(git rev-parse --git-dir)/changed-files.txt"
+  ```
+
+  ```bash
+  while IFS= read -r f; do grep -nHE -e '(PR|[Pp]ull [Rr]equest|[Ii]ssue|[Tt]icket)[[:space:]]*#?[[:space:]]*[0-9]+' -e '#[0-9]{1,5}([^0-9A-Fa-f]|$)' -e '/(pull|issues)/[0-9]+' -e '(front-end|back-end|shared|feature|fix|hotfix)/[A-Za-z0-9._-]+' -e '[Bb]ranch' "$f"; done < "$(git rev-parse --git-dir)/changed-files.txt"
+  ```
+
+  ```bash
+  while IFS= read -r f; do grep -nHiE -e 'as discussed|(^|[^a-z])per (our|the|my|your|[a-z]+.s) |you asked|asked me|review(er)?( comment)?:|this comment|updated? comment|changed (this|it) (to|from)|used to be|old (code|way|version)|claude|chatgpt|copilot|lol|haha|oops|hope this works|not sure (if|why)|do ?n.t touch' "$f"; done < "$(git rev-parse --git-dir)/changed-files.txt"
+  ```
+
+  The searches only find candidates: a branch-style path in a comment may be a
+  real file path, and `#123456` may be a color. Also read every new comment while
+  reviewing in Step 4, since conversational comments come in many phrasings. Each
+  real hit is a **Must fix**. Group them into one finding that lists every location,
+  shows a rewrite or says to delete, and says where the reference belongs instead.
 
 ## Step 4: Review the code
 
@@ -118,7 +140,7 @@ Label every finding:
 Use the report layout in `references/feedback-style.md`:
 
 1. A one-line verdict: **"Ready to open your PR"** or **"Fix N things first"**.
-2. A checks table (merge with `main`, test script, emulator flag, branch name, files to leave out).
+2. A checks table (merge with `main`, test script, emulator flag, branch name, files to leave out, code comments).
 3. Numbered findings (Must fix first, then Decisions, then Suggestions), each with
    the file and line as a clickable link, the why, and the fix or the options.
 4. What's working well.
@@ -142,7 +164,8 @@ When the student asks you to apply a specific item:
 4. Re-run the relevant check (for example the test script) if the item came from one.
 
 If they ask you to "fix everything," apply only the mechanical fixes (formatting,
-imports, renames, test-script errors with a single clear fix). For each **Must fix**
+imports, renames, test-script errors with a single clear fix, and deleting or
+rewriting flagged comments). For each **Must fix**
 that changes behavior and each **Decision**, ask them which way to go first.
 
 ## Step 7: Feedback on the PR description
@@ -165,6 +188,8 @@ When they share it, give feedback using the "PR description feedback" format in
 - The **Checklist** is honest. A box checked for the test script or emulator must
   match what Step 3 found. Unchecked boxes need a reason.
 - UI changes include a screenshot or short screen recording.
+- Related issues, PRs, or branches are mentioned here (for example "Closes #42"),
+  especially any that Step 3 asked them to move out of code comments.
 - It's readable: short sentences, Markdown lists, code names in backticks, no
   leftover template comments.
 

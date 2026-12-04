@@ -33,12 +33,14 @@ import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 
 /*
- * One player in the End of Game list (places 4 to 8):
+ * One player in a results list (End of Game places 4 to 8, and End of Round):
  * place number, small blob, name, a "You" pill if it's this phone's player, and the score.
  *
  * - rowHeight: the screen works it out from the space it has (30-46dp).
  * - isMe: true = adds the "You" pill. The row stays white: yellow means 1st place on this screen.
  * - textScale: makes all text a bit smaller or bigger (0.9 on short phones, 1.05 on tall ones).
+ * - pointsThisTurn: End of Round shows the turn's points as "+N" before the total.
+ *   null (End of Game) = no "+N".
  */
 @Composable
 fun ResultRow(
@@ -50,6 +52,7 @@ fun ResultRow(
     modifier: Modifier = Modifier,
     isMe: Boolean = false,
     textScale: Float = 1f,
+    pointsThisTurn: Int? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(rowHeight * 0.36f) // rounder ends on taller rows
@@ -98,6 +101,14 @@ fun ResultRow(
             if (isMe) YouPill(textScale)
         }
 
+        // This turn's points, just before the total. Dimmed at +0, so the players who scored stand out.
+        if (pointsThisTurn != null) {
+            Text(
+                text = "+$pointsThisTurn",
+                style = semiBold(13.sp * textScale),
+                color = if (pointsThisTurn > 0) colors.primary else colors.onSurfaceVariant,
+            )
+        }
         Text(text = score.toString(), style = textStyle, color = textColor)
     }
 }

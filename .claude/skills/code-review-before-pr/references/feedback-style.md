@@ -44,6 +44,24 @@ LaunchedEffect(Unit) { players = api.fetchPlayers() }
    names show up.
 ````
 
+## Template: Code comments
+
+Group every flagged comment into one finding.
+
+````markdown
+**2. Must fix: three comments talk about the review or point to a PR**
+
+Comments stay in the code for years, long after the PR and the chat are gone.
+Keep them about the code itself, and put PR, issue, and branch references in
+your commit message or PR description.
+
+| Where | Comment | Do this |
+| --- | --- | --- |
+| [LobbyScreen.kt:31](front-end/app/src/main/java/.../LobbyScreen.kt:31) | `// Fixed per review, was crashing` | Rewrite: `// The list is empty until the server responds` |
+| [LobbyScreen.kt:58](front-end/app/src/main/java/.../LobbyScreen.kt:58) | `// See PR #17 for why` | Delete it, and mention PR 17 in your PR description |
+| [Routing.kt:12](back-end/server/src/main/kotlin/Routing.kt:12) | `// Remove after back-end/ws merges` | Rewrite: `// Temporary: replace with the WebSocket route` |
+````
+
 ## Template: Decision
 
 Give two or three real options, the benefits and concerns of each, and a clear
@@ -96,6 +114,7 @@ You're reviewing `<branch>`: <N commits plus uncommitted changes in M files>, co
 | `[emulator-tested]` flag | ✅ / ❌ missing on `abc1234 Add lobby` |
 | Branch name | ✅ `front-end/lobby` / ❌ needs an area prefix |
 | Files to leave out | ✅ none / ❌ `local.properties` |
+| Code comments | ✅ / ❌ 3 comments mention a PR or the review |
 
 ### Must fix
 1. ...

@@ -287,6 +287,59 @@ class TurnManagerTest {
     }
 
     @Test
+    fun `the host can skip the results, so the next turn starts after 1 second`() = runTest {
+        val game = game()
+        game.onStartGame(host.player)
+        game.onStartDrawing(host.player)
+        game.onChat(ana.player, "barn")
+        advanceTimeBy(2_001) // 2 seconds into the results, so 6 left
+        assertEquals(6, ana.last<ServerMessage.TimeLeft>().seconds)
+
+        game.onSkipResults(host.player)
+        assertEquals(1, ana.last<ServerMessage.TimeLeft>().seconds)
+        assertEquals(1, ana.all<ServerMessage.TurnStart>().size) // the next turn hasn't started yet
+
+        advanceTimeBy(1_001)
+        assertEquals("ana", ana.last<ServerMessage.TurnStart>().room.drawerId)
+        assertEquals(2, ana.all<ServerMessage.TurnStart>().size)
+        advanceTimeBy(TURN_RESULTS_SECONDS * 1_000L) // the old countdown is gone, so no third turn
+        assertEquals(2, ana.all<ServerMessage.TurnStart>().size)
+    }
+
+    @Test
+    fun `only the host can skip the results, and only while they show`() = runTest {
+        val game = game()
+        game.onSkipResults(host.player) // still in the lobby
+        assertEquals(ErrorCode.WRONG_PHASE, host.lastError())
+
+        game.onStartGame(host.player)
+        game.onStartDrawing(host.player)
+        game.onSkipResults(host.player) // while drawing: this would cut the turn short
+        assertEquals(ErrorCode.WRONG_PHASE, host.lastError())
+        assertEquals(80, ana.last<ServerMessage.TimeLeft>().seconds)
+
+        game.onChat(ana.player, "barn")
+        game.onSkipResults(ana.player)
+        assertEquals(ErrorCode.NOT_HOST, ana.lastError())
+        assertEquals(TURN_RESULTS_SECONDS, ana.last<ServerMessage.TimeLeft>().seconds)
+    }
+
+    @Test
+    fun `skipping the results with 1 second left changes nothing`() = runTest {
+        val game = game()
+        game.onStartGame(host.player)
+        game.onStartDrawing(host.player)
+        game.onChat(ana.player, "barn")
+        advanceTimeBy((TURN_RESULTS_SECONDS - 1) * 1_000L + 1) // 1 second left
+        val ticks = ana.all<ServerMessage.TimeLeft>().size
+
+        game.onSkipResults(host.player)
+        assertEquals(ticks, ana.all<ServerMessage.TimeLeft>().size) // no extra time_left 1
+        advanceTimeBy(1_001)
+        assertEquals("ana", ana.last<ServerMessage.TurnStart>().room.drawerId)
+    }
+
+    @Test
     fun `after every player draws every round the game ends, and the host can go back to the lobby`() = runTest {
         val game = game(rounds = 2)
         game.onStartGame(host.player)

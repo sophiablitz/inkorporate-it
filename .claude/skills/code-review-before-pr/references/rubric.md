@@ -31,6 +31,41 @@ decide what to flag and how serious it is.
   not copied into both.
 - The branch merges into `main` without conflicts. Being behind `main` with no
   conflicts is fine, because GitHub still allows the merge: make that a Suggestion at most.
+- Code comments describe the code, not the conversation or the process around it
+  (see "Code comments" below).
+
+### Code comments
+
+A comment should still make sense to a teammate reading the file a year from now,
+with no PR, chat, or branch in front of them. Flag these in comments the branch
+adds or changes (leave older comments alone):
+
+- **Conversational comments**: talking to a reviewer, a teammate, or an AI assistant,
+  or commenting on the comments or on the change itself.
+  - `// As discussed, moved this here`
+  - `// Fixed per Sophia's review` · `// Changed this like you asked`
+  - `// Updated comment` · `// This comment explains the code above`
+  - `// Old way was slower` · `// Changed from List to Set` (history belongs in the commit message)
+  - `// Hope this works` · `// Not sure why but this fixes it` · `// lol`
+  - `// Added by Claude` · `// Reviewer: please check this`
+- **References to PRs, issues, or branches**:
+  - `// Fixes #42` · `// See PR 17` · `// From issue #9`
+  - `// Added in front-end/lobby-screen` · `// Remove after the back-end/ws branch merges`
+  - Links to this repo's `/pull/` or `/issues/` pages
+
+Where those belong instead: PR, issue, and branch references go in the **commit
+message** or the **PR description**. Discussion goes in the PR conversation. The
+history of a change goes in the commit message.
+
+How to fix a flagged comment:
+
+1. If the comment carries a real *why*, rewrite it to state that reason directly.
+   `// Fixed per review: avoid crash` becomes `// Players can be empty before the server responds`.
+2. Otherwise delete it.
+3. Move any PR, issue, or branch reference into the commit message or PR description.
+
+Not a problem: color values like `#FF6200EE`, KDoc links like `[CanvasState]`,
+file paths in comments (`see shared/.../Protocol.kt`), and Markdown files.
 
 ## 3. Kotlin, Compose, and Ktor practice (Must fix or Suggestion)
 
@@ -65,7 +100,7 @@ decide what to flag and how serious it is.
 
 | Label | Use when |
 | --- | --- |
-| Must fix | It breaks, crashes, fails a check, breaks a project rule, or leaks a secret. |
+| Must fix | It breaks, crashes, fails a check, breaks a project rule (including the code-comment rule), or leaks a secret. |
 | Decision | Two or more reasonable designs exist and the choice affects other code or teammates. |
 | Suggestion | The code works and follows the rules, but could be clearer, simpler, or safer. |
 | Nice work | Something done well that others should copy. |

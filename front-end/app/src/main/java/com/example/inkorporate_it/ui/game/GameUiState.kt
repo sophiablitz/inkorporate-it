@@ -43,8 +43,24 @@ data class GameUiState(
     val joinFailedMessage: String? = null,  // set when creating or joining failed: leave the game and show it on Home
 )
 
-/** Where the game is. Most of the screen stays the same in every phase. */
-enum class GamePhase { Waiting, Drawing, RoundOver, GameOver, None }
+/**
+ * Where the game is. Most of the screen stays the same in every phase.
+ * - Waiting: in the lobby before the game starts (or after the host returns everyone to it).
+ *   Players gather; the host taps Start (onStartGame). Shows LobbyScreen.
+ * - GettingReady: a new turn started, but drawing hasn't. Shows the same screens as Drawing
+ *   (DrawingScreen for the drawer, GuessingScreen for everyone else) with a getting-ready overlay
+ *   on top: the drawer sees their word and taps Start (onStartDrawing); the guessers see who is
+ *   getting ready (wordHint). Ends when the drawer taps Start or the timer runs out.
+ * - Drawing: the drawer draws on DrawingScreen and the guessers guess in the chat on
+ *   GuessingScreen, until everyone has guessed or the timer runs out.
+ * - RoundOver: the turn just ended. EndOfRoundScreen shows the word and each player's points
+ *   from that turn; the next turn starts by itself.
+ * - GameOver: the last turn of the last round ended. EndOfGameScreen shows the final scores;
+ *   the host can go back to the lobby (onGoToLobby) or close the room (onCloseRoom).
+ * - None: this phone is no longer in a room (the room closed). GameScreen leaves the game
+ *   and errorMessage says why.
+ */
+enum class GamePhase { Waiting, GettingReady, Drawing, RoundOver, GameOver, None }
 
 /** One player as the game screen shows them. */
 data class GamePlayer(
@@ -55,19 +71,28 @@ data class GamePlayer(
     val isDrawing: Boolean = false,
     val hasGuessed: Boolean = false,
     val pointsThisTurn: Int = 0, // this player's points from the last turn. Each player in the list has their own.
+    // Who this is. Names don't have to be unique (two phones can both be "Jerry"), so match
+    // players by this, never by name. It's the server's playerId, a random UUID (#259).
+    // The previews and the stub's mockup players leave it empty.
+    val id: String = "",
+    val isMe: Boolean = false, // this phone's player
 )
 
 /** One line in the chat. */
 data class ChatMessage(
     val sender: String,
     val text: String,
+    // The id of the player who sent it (GamePlayer.id), to find their bubble.
+    // null for lines from the game itself, like "Jorge guessed it!".
+    val senderId: String? = null,
 )
 
+// The ids match previewChat's senderIds, so the previews show each player's guess bubble.
 val previewPlayers = listOf(
-    GamePlayer(name = "Alejandro", score = 120, isDrawing = true),
-    GamePlayer(name = "Jerry", score = 90, hasGuessed = true),
-    GamePlayer(name = "Jorge", score = 40, isHost = true),
-    GamePlayer(name = "Ismael", score = 0),
+    GamePlayer(name = "Alejandro", score = 120, isDrawing = true, id = "p1"),
+    GamePlayer(name = "Jerry", score = 90, hasGuessed = true, id = "p2"),
+    GamePlayer(name = "Jorge", score = 40, isHost = true, id = "p3"),
+    GamePlayer(name = "Ismael", score = 0, id = "p4"),
 )
 
 /** An ink stroke through [points], drawn with a marker of this [color] and [width]. */
@@ -116,9 +141,9 @@ val previewStrokes = listOf(
 )
 
 val previewChat = listOf(
-    ChatMessage(sender = "Jorge", text = "box?"),
-    ChatMessage(sender = "Ismael", text = "barn"),
-    ChatMessage(sender = "Jerry", text = "Guessed it correctly"),
+    ChatMessage(sender = "Jorge", text = "box?", senderId = "p3"),
+    ChatMessage(sender = "Ismael", text = "barn", senderId = "p4"),
+    ChatMessage(sender = "Jerry", text = "Guessed it correctly", senderId = "p2"),
 )
 
 val previewGuesserState = GameUiState(

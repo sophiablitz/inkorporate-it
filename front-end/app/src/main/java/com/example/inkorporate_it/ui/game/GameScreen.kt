@@ -141,12 +141,12 @@ fun GameScreen(
         onSendStrokes = viewModel::onSendStrokes,
         onClearCanvas = viewModel::onClearCanvas,
         onUndo = viewModel::onUndo,
+        onStartDrawing = viewModel::onStartDrawing,
         onContinueGame = viewModel::onStartNextRound,
         onCloseRoom = viewModel::onCloseRoom,
         onGoToLobby = viewModel::onGoToLobby,
         onLeave = askToLeave,
         onStubPhase = viewModel::stubSetPhase,
-        currentPlayerName = username,
         modifier = modifier,
     )
 }
@@ -159,13 +159,13 @@ fun GameScreen(
     onSendStrokes: (List<Stroke>) -> Unit,  // for DrawingScreen
     onClearCanvas: () -> Unit,  // for DrawingScreen
     onUndo: () -> Unit, // for DrawingScreen
+    onStartDrawing: () -> Unit, // for DrawingScreen's getting-ready overlay: the drawer tapped Start
     onContinueGame: () -> Unit,  // for EndOfRound host to continue came after a round
     onCloseRoom: () -> Unit,  // for EndOfGame host to close a room
     onGoToLobby: () -> Unit,  // for EndOfGame host to return to lobby in same room
     onLeave: () -> Unit,  // for player to leave a game
     onStubPhase: (phase: GamePhase, isMyTurnToDraw: Boolean) -> Unit, // STUB: placeholder buttons
     modifier: Modifier = Modifier,
-    currentPlayerName: String = "",  // this phone's name, so End of game can highlight its row
 ) {
     // Waiting for the server to answer create_room or join_room. Without this, an empty
     // lobby shows, and stays if the join fails (#232). Back still offers to leave.
@@ -190,20 +190,19 @@ fun GameScreen(
                 modifier = modifier,
             )
 
-            GamePhase.Drawing -> if (state.isMyTurnToDraw) {
-                DrawingScreen(state, onSendStrokes, onClearCanvas, onUndo, modifier)
+            GamePhase.GettingReady, GamePhase.Drawing -> if (state.isMyTurnToDraw) {
+                DrawingScreen(state, onSendStrokes, onClearCanvas, onUndo, onStartDrawing, modifier)
             } else {
                 GuessingScreen(state, onSendMessage, modifier)
             }
 
-            GamePhase.RoundOver -> EndOfRoundScreen(state, onContinueGame, modifier, onStubPhase)
+            GamePhase.RoundOver -> EndOfRoundScreen(state, onContinueGame, modifier)
 
             GamePhase.GameOver -> EndOfGameScreen(
                 state = state,
                 onCloseRoom = onCloseRoom,
                 onGoToLobby = onGoToLobby,
                 modifier = modifier,
-                currentPlayerName = currentPlayerName,
                 onStubPhase = onStubPhase,
             )
 
@@ -277,7 +276,7 @@ private fun TopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                GamePhase.Drawing ->
+                GamePhase.GettingReady, GamePhase.Drawing ->
                     if (state.isMyTurnToDraw) {
                         Column(
                             modifier = Modifier.weight(1f),
@@ -330,7 +329,7 @@ private fun TopBar(
             }
 
             Spacer(Modifier.width(12.dp))
-            if (state.phase == GamePhase.Drawing || state.phase == GamePhase.RoundOver) {
+            if (state.phase == GamePhase.GettingReady || state.phase == GamePhase.Drawing || state.phase == GamePhase.RoundOver) {
                 RoundAndTimer(state.round, state.totalRounds, state.secondsLeft)
             } else {
                 Text(
@@ -423,6 +422,7 @@ private fun GameScreenPreview(state: GameUiState) {
                 onSendStrokes = {},
                 onClearCanvas = {},
                 onUndo = {},
+                onStartDrawing = {},
                 onContinueGame = {},
                 onCloseRoom = {},
                 onGoToLobby = {},
