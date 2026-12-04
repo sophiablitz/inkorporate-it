@@ -69,6 +69,9 @@ class GameViewModel(
     /** What GameScreen draws. Read-only from outside. */
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
+    // The server doesn't send who has drawn this round, so keep track here.
+    private var drawers = DrawersThisRound()
+
     // Runs once, when the ViewModel is created (not on rotation: the same ViewModel is kept).
     init {
         viewModelScope.launch {
@@ -205,7 +208,11 @@ class GameViewModel(
      */
     private fun onServerUpdate(session: GameSession) {
         if (session.room != null) {
-            _uiState.value = session.toUiState()
+            val ui = session.toUiState()
+            drawers = drawers.next(phase = ui.phase, round = ui.round, drawerId = session.room.drawerId)
+            _uiState.value = ui.copy(
+                players = ui.players.map { it.copy(hasDrawnThisRound = it.id in drawers.ids) },
+            )
         } else if (_uiState.value.isJoining) {
             val error = session.error?.toText() ?: return // no answer yet: keep waiting
             _uiState.update { it.copy(joinFailedMessage = error) }
@@ -294,6 +301,25 @@ internal fun GameSession.toUiState(): GameUiState {
         },
         errorMessage = error?.toText(),
     )
+}
+
+/**
+ * The ids of the players who have drawn in [round], the current drawer included.
+ * Players who left stay in [ids], but the screen only asks about players still in the room,
+ * so a player leaving never makes the round look longer or shorter than it is.
+ */
+internal data class DrawersThisRound(val round: Int = 0, val ids: Set<String> = emptySet())
+
+/**
+ * Who has drawn after an update from the server. Every update that has a drawer adds them
+ * (adding the same drawer again changes nothing); a new round starts the list over with its
+ * first drawer, and so does the lobby.
+ */
+internal fun DrawersThisRound.next(phase: GamePhase, round: Int, drawerId: String?): DrawersThisRound = when {
+    phase == GamePhase.Waiting -> DrawersThisRound()
+    drawerId == null -> this
+    round != this.round -> DrawersThisRound(round = round, ids = setOf(drawerId))
+    else -> copy(ids = ids + drawerId)
 }
 
 /** "____" → "_ _ _ _", so each blank is easy to count. A word with nothing hidden stays as it is. */
