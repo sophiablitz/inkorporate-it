@@ -65,8 +65,7 @@ fun ResultRow(
             .fillMaxWidth()
             .height(rowHeight)
             .semantics(mergeDescendants = true) {} // a screen reader reads the row as one item
-            // Shadow first (behind), then fill, then outline on top.
-            .hardShadow(shape, colors.onSurface, offset = 3.dp)
+            // Fill, then outline on top. No shadow: only buttons get shadows.
             .background(fill, shape)
             .border(3.dp, colors.onSurface, shape)
             .padding(horizontal = 12.dp),
