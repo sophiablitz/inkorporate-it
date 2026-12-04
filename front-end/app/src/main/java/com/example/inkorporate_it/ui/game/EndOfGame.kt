@@ -153,11 +153,11 @@ internal fun endOfGameTextScale(windowHeight: Dp): Float = when {
 
 /**
  * Height of one row in places 4 to 8, from the height of their region:
- * 5 rows, 4 gaps of 8dp (32dp), 3dp for the last row's shadow and 12dp of air.
+ * 5 rows, 4 gaps of 8dp (32dp) and 12dp of air.
  * Kept between 30dp (still tappable-looking) and 46dp (not too chunky).
  */
 internal fun resultRowHeight(regionHeight: Dp): Dp =
-    ((regionHeight - 12.dp - 3.dp - 32.dp) / 5).coerceIn(30.dp, 46.dp)
+    ((regionHeight - 12.dp - 32.dp) / 5).coerceIn(30.dp, 46.dp)
 
 /**
  * Final leaderboard order: highest score first; ties go to whoever joined first. The server sends

@@ -221,12 +221,12 @@ internal fun endOfRoundOrder(players: List<GamePlayer>, roundIsOver: Boolean): L
 
 /**
  * Height of one row, from the height of the list's region: room for MAX_PLAYERS (8) rows,
- * the 8dp gaps between them, and 3dp for the last row's shadow. Kept between 30dp and 46dp,
+ * and the 8dp gaps between them. Kept between 30dp and 46dp,
  * like End of Game's rows. It counts 8 rows, not this game's players, so the rows don't change
  * size when someone joins or leaves.
  */
 internal fun endOfRoundRowHeight(regionHeight: Dp): Dp =
-    ((regionHeight - 3.dp - 8.dp * (MAX_PLAYERS - 1)) / MAX_PLAYERS).coerceIn(30.dp, 46.dp)
+    ((regionHeight - 8.dp * (MAX_PLAYERS - 1)) / MAX_PLAYERS).coerceIn(30.dp, 46.dp)
 
 // The preview players, with Jerry (p2) as this phone, so the previews show the "You" pill,
 // and some points this turn: Alejandro drew, Jerry guessed it, the others didn't.

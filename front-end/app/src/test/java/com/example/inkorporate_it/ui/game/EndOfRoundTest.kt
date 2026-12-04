@@ -9,8 +9,8 @@ class EndOfRoundTest {
 
     @Test
     fun rowsShrinkSoEightPlayersFit() {
-        // 379dp: 3dp of shadow and 7 gaps of 8dp (56dp) leave 320dp, so 8 rows of 40dp.
-        assertEquals(40.dp, endOfRoundRowHeight(379.dp))
+        // 376dp: 7 gaps of 8dp (56dp) leave 320dp, so 8 rows of 40dp.
+        assertEquals(40.dp, endOfRoundRowHeight(376.dp))
     }
 
     @Test

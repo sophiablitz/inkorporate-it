@@ -29,8 +29,8 @@ class EndOfGameTest {
 
     @Test
     fun rowHeight_isAFifthOfWhatsLeft() {
-        // (247 - 12 - 3 - 32) / 5 = 40
-        assertEquals(40.dp, resultRowHeight(247.dp))
+        // (244 - 12 - 32) / 5 = 40
+        assertEquals(40.dp, resultRowHeight(244.dp))
     }
 
     @Test
