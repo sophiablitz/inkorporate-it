@@ -39,6 +39,8 @@ data class TurnTiming(
  * - scope: where the timers run. The server passes its own; tests pass a test scope.
  * - now: the clock, in milliseconds, for scoring how fast each guess was.
  * - warn: where warnings go. The server passes its log; tests pass a list.
+ * - pickDrawer: who draws next, from the players who haven't drawn this round. Random,
+ *   so the order changes every round; tests pass { it.first() } to keep join order.
  */
 class TurnManager(
     val room: GameRoom,
@@ -48,6 +50,7 @@ class TurnManager(
     private val timing: TurnTiming = TurnTiming(),
     private val now: () -> Long = System::currentTimeMillis,
     private val warn: (String) -> Unit = {},
+    private val pickDrawer: (List<PlayerConnection>) -> PlayerConnection = { it.random() },
 ) {
     private var phase = RoomPhase.LOBBY
     private var round = 0
@@ -243,16 +246,17 @@ class TurnManager(
 
     // --- The steps of a turn ---
 
-    /** The next player in join order who hasn't drawn this round. After the last one, the next round, or the end. */
+    /** A player who hasn't drawn this round, chosen by pickDrawer. After the last one, the next round, or the end. */
     private fun startNextTurn() {
         stopCountdown()
-        var next = room.players.firstOrNull { player -> drewThisRound.none { it === player } }
-        if (next == null) {
+        var waiting = room.players.filter { player -> drewThisRound.none { it === player } }
+        if (waiting.isEmpty()) {
             round++
             drewThisRound.clear()
             if (round > settings.rounds) return endGame()
-            next = room.players.first()
+            waiting = room.players
         }
+        val next = pickDrawer(waiting)
         drawer = next
         drewThisRound += next
         word = pickWord()

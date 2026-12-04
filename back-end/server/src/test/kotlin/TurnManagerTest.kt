@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -43,8 +44,11 @@ class TurnManagerTest {
     /** Every warning the game logged. */
     private val warnings = mutableListOf<String>()
 
-    /** A game with host and ana in the lobby. The word is always "barn". */
-    private fun TestScope.game(rounds: Int = 3): TurnManager {
+    /** A game with host and ana in the lobby. The word is always "barn". Players draw in join order. */
+    private fun TestScope.game(
+        rounds: Int = 3,
+        pickDrawer: (List<PlayerConnection>) -> PlayerConnection = { it.first() },
+    ): TurnManager {
         val game = TurnManager(
             room = room,
             words = listOf("barn"),
@@ -52,6 +56,7 @@ class TurnManagerTest {
             settings = RoomSettings(rounds = rounds, turnSeconds = 80),
             now = { testScheduler.currentTime },
             warn = { warnings += it },
+            pickDrawer = pickDrawer,
         )
         game.onCreated()
         assertEquals(null, game.join(ana.player))
@@ -449,6 +454,29 @@ class TurnManagerTest {
 
         waitForResults() // and the game carries on
         assertEquals("ben", host.last<ServerMessage.TurnStart>().room.drawerId)
+    }
+
+    @Test
+    fun `in a random order, everyone still draws once each round`() = runTest {
+        val ben = Phone("ben")
+        val phones = listOf(host, ana, ben)
+        val random = Random(seed = 7)
+        val game = game(rounds = 2, pickDrawer = { it.random(random) })
+        game.join(ben.player)
+        game.onStartGame(host.player)
+
+        val drawers = mutableListOf<String>()
+        repeat(6) {
+            val drawerId = host.last<ServerMessage.TurnStart>().room.drawerId!!
+            drawers += drawerId
+            game.onStartDrawing(phones.first { it.player.id == drawerId }.player)
+            phones.filter { it.player.id != drawerId }.forEach { game.onChat(it.player, "barn") }
+            waitForResults()
+        }
+
+        assertEquals(setOf("host", "ana", "ben"), drawers.take(3).toSet())
+        assertEquals(setOf("host", "ana", "ben"), drawers.drop(3).toSet())
+        assertEquals(RoomPhase.GAME_OVER, host.last<ServerMessage.GameEnd>().room.phase)
     }
 
     @Test
