@@ -29,10 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.ink.strokes.Stroke
@@ -260,72 +262,56 @@ private fun TopBar(
                 .fillMaxWidth()
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
+            // The title, Leave button, and right side line up on the bar's middle, even when
+            // the right side (round and timer) is taller than the title.
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             LeaveButton(onClick = onLeave)
             Spacer(Modifier.width(12.dp))
             // weight(1f): the title takes the space in the middle and cuts off with "…"
             // instead of pushing the right side off the screen.
+            val titleModifier = Modifier.weight(1f)
             when (state.phase) {
-                GamePhase.Waiting -> Text(
+                GamePhase.Waiting -> TopBarTitle(
                     text = "Lobby",
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = null,
+                    modifier = titleModifier,
                 )
 
-                GamePhase.GettingReady, GamePhase.Drawing ->
-                    if (state.isMyTurnToDraw) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                text = "YOUR WORD",
-                                textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-                            )
-                            Text(
-                                text = state.wordHint.uppercase(),
-                                textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = state.wordHint.uppercase(),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 2.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
+                // The drawer sees the word with a "YOUR WORD" label; guessers see the hint
+                // ("_ _ _ _"), spaced out so each blank is easy to count.
+                GamePhase.GettingReady, GamePhase.Drawing -> if (state.isMyTurnToDraw) {
+                    TopBarTitle(
+                        text = state.wordHint.uppercase(),
+                        label = "YOUR WORD",
+                        // Getting ready: the drawer needs to read the whole word before
+                        // starting, so a long one wraps to a second line instead of "…".
+                        maxLines = if (state.phase == GamePhase.GettingReady) 2 else 1,
+                        modifier = titleModifier,
+                    )
+                } else if (state.phase == GamePhase.GettingReady) {
+                    // Guessers don't get the hint yet: show who is about to draw.
+                    TopBarTitle(
+                        text = state.players.firstOrNull { it.isDrawing }?.name ?: "The drawer",
+                        subtitle = "is getting ready",
+                        modifier = titleModifier,
+                    )
+                } else {
+                    TopBarTitle(
+                        text = state.wordHint.uppercase(),
+                        letterSpacing = 2.sp,
+                        modifier = titleModifier,
+                    )
+                }
 
-                GamePhase.RoundOver -> Text(
+                GamePhase.RoundOver -> TopBarTitle(
                     text = state.wordHint.uppercase(),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 2.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = titleModifier,
                 )
 
-                GamePhase.GameOver, GamePhase.None -> Text(text = "", modifier = Modifier.weight(1f))
+                GamePhase.GameOver, GamePhase.None -> Spacer(titleModifier)
             }
 
             Spacer(Modifier.width(12.dp))
@@ -339,6 +325,64 @@ private fun TopBar(
                     color = Color(0xFF451FCF),
                 )
             }
+        }
+    }
+}
+
+/** White reads clearly on the top bar's purple (primaryContainer) in light and dark mode. */
+private val TopBarTitleColor = Color.White
+
+/**
+ * The title in the middle of the top bar: centered, white, cut off with "…" if it's too
+ * long. Every phase's title goes through here so they all match.
+ * - label: optional small caption above the title, such as "YOUR WORD".
+ * - subtitle: optional second line under the title, such as "is getting ready".
+ * - maxLines: 1 by default; 2 lets a long title wrap instead of cutting off.
+ * - style, fontWeight, letterSpacing: change these for a title that should look different
+ *   (the lobby uses titleLarge at its normal weight). fontWeight = null keeps the style's own.
+ */
+@Composable
+private fun TopBarTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    subtitle: String? = null,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+    fontWeight: FontWeight? = FontWeight.ExtraBold,
+    letterSpacing: TextUnit = TextUnit.Unspecified,
+    maxLines: Int = 1,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (label != null) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = TopBarTitleColor.copy(alpha = 0.75f),
+            )
+        }
+        Text(
+            text = text,
+            textAlign = TextAlign.Center,
+            style = style,
+            fontWeight = fontWeight,
+            letterSpacing = letterSpacing,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            color = TopBarTitleColor,
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = TopBarTitleColor,
+            )
         }
     }
 }
