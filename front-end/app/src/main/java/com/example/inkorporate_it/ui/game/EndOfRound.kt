@@ -92,7 +92,10 @@ fun EndOfRoundScreen(
             ) {
                 if (state.isHost) {
                     InkButton(onClick = onContinueGame) {
-                        Text(if (state.round >= state.totalRounds && state.totalRounds > 0) "View Final Standings" else "Start Next Round")
+                        // Everyone still in the room has drawn in the last round: next comes End of Game.
+                        val isLastTurn = state.players.all { it.hasDrawnThisRound } &&
+                            state.round == state.totalRounds && state.totalRounds != 0
+                        Text(if (isLastTurn) "View Final Standings" else "Start Next Round")
                     }
                 } else {
                     // Nobody has to wait for the host: the server starts the next turn by itself

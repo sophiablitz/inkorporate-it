@@ -71,6 +71,9 @@ data class GamePlayer(
     val isDrawing: Boolean = false,
     val hasGuessed: Boolean = false,
     val pointsThisTurn: Int = 0, // this player's points from the last turn. Each player in the list has their own.
+    // true once this player has been the drawer this round (including right now).
+    // When every player still in the room has, this is the round's last turn.
+    val hasDrawnThisRound: Boolean = false,
     // Who this is. Names don't have to be unique (two phones can both be "Jerry"), so match
     // players by this, never by name. It's the server's playerId, a random UUID (#259).
     // The previews and the stub's mockup players leave it empty.
