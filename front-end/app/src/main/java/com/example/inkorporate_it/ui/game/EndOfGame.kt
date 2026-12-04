@@ -36,15 +36,11 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.ui.component.AvatarBlob
@@ -54,6 +50,7 @@ import com.example.inkorporate_it.ui.component.dotGrid
 import com.example.inkorporate_it.ui.component.hardShadow
 import com.example.inkorporate_it.ui.component.inkOnYellow
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
+import com.example.inkorporate_it.ui.theme.semiBold
 
 /*
  * The last screen of a game: the final leaderboard (issue #132).
@@ -399,15 +396,6 @@ private fun Crown(modifier: Modifier = Modifier) {
         }
     }
 }
-
-/* The theme's Sniglet at a given size, with fake bold (SemiBold, no ExtraBold on this screen). */
-@Composable
-private fun semiBold(size: TextUnit): TextStyle =
-    MaterialTheme.typography.bodyLarge.copy(
-        fontSize = size,
-        lineHeight = 1.1.em,
-        fontWeight = FontWeight.SemiBold,
-    )
 
 /*
  * The 8 players from the mockup, for previews and for the GameViewModel stub.
