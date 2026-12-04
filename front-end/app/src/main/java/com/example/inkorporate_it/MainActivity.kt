@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -32,6 +31,7 @@ import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.model.AvatarSaver
 import com.example.inkorporate_it.model.BlobColors
 import com.example.inkorporate_it.model.DefaultNames
+import com.example.inkorporate_it.ui.component.InkButton
 import com.example.inkorporate_it.ui.frontendscreens.HomeScreen
 import com.example.inkorporate_it.ui.game.GameScreen
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
@@ -51,8 +51,6 @@ sealed interface AppRoute {
 
     @Serializable
     data class Game(val code: String? = null) : AppRoute
-    @Serializable
-    data object Settings : AppRoute
 
     @Serializable
     data object FreeDraw : AppRoute
@@ -98,7 +96,6 @@ class MainActivity : ComponentActivity() {
                                 avatar,
                                 onUsernameChange = { username = it },
                                 onAvatarChange = { avatar = it },
-                                onSettings = { navController.navigate(AppRoute.Settings) },
                                 onCreateGame = {
                                     joinError = null
                                     navController.navigate(AppRoute.Game(code = null))
@@ -135,16 +132,13 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                         }
-                        composable<AppRoute.Settings> {
-                            PlaceholderScreen(
-                                title = "Settings (not decided yet)",
-                                onBack = { navController.popBackStack() },
-                            )
-                        }
                         composable<AppRoute.FreeDraw> {
                             PlaceholderScreen(
                                 title = "Free Draw (placeholder)",
-                                onBack = { navController.popBackStack() },
+                                // Back to Home, never past it. The Back button runs this after its
+                                // bounce (~0.18 s); if the phone's back gesture already went Home,
+                                // a plain popBackStack() would pop Home too and leave a white screen.
+                                onBack = { navController.popBackStack<AppRoute.Home>(inclusive = false) },
                             )
                         }
                     }
@@ -163,7 +157,7 @@ fun PlaceholderScreen(title: String, onBack: () -> Unit, modifier: Modifier = Mo
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(text = title, style = MaterialTheme.typography.headlineSmall)
-        Button(onClick = onBack) { Text("Back") }
+        InkButton(onClick = onBack) { Text("Back") } // ink style, white like Home's Free Draw button
     }
 }
 
@@ -171,6 +165,6 @@ fun PlaceholderScreen(title: String, onBack: () -> Unit, modifier: Modifier = Mo
 @Composable
 fun PlaceholderScreenPreview() {
     InkorporateitTheme(dynamicColor = false) {
-        PlaceholderScreen(title = "Settings (not decided yet)", onBack = {})
+        PlaceholderScreen(title = "Free Draw (placeholder)", onBack = {})
     }
 }

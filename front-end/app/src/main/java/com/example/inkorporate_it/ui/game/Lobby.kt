@@ -7,17 +7,16 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -42,8 +41,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.inkorporate_it.ui.component.InkButton
+import com.example.inkorporate_it.ui.component.InkOutlineWidth
 import com.example.inkorporate_it.ui.component.PlayerEntry
+import com.example.inkorporate_it.ui.component.dotGrid
+import com.example.inkorporate_it.ui.component.inkOnYellow
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
+import com.example.inkorporate_it.ui.theme.bolder
 import kotlinx.coroutines.launch
 
 private const val MAX_PLAYERS = 8
@@ -61,131 +65,136 @@ fun LobbyScreen(
     val clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+    // Same theme, but every text style a bit bolder, like Home (bolder() in Type.kt).
+    MaterialTheme(typography = MaterialTheme.typography.bolder()) {
+        Surface(
+            modifier = modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
         ) {
-            // Room code card
-            GameCard {
-                Text(
-                    text = "Room code",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .dotGrid(MaterialTheme.colorScheme.surfaceVariant) // same faint dots as Home
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // Room code card
+                GameCard {
                     Text(
-                        text = state.roomCode,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        text = "Room code",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(
-                        onClick = {
-                            coroutineScope.launch {
-                                val clipData = ClipData.newPlainText("Room Code", state.roomCode)
-                                val clipEntry = ClipEntry(clipData)
-                                clipboard.setClipEntry(clipEntry)
-                            }
-                            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) { // Android 12L and older
-                                Toast.makeText(context, "Room code copied", Toast.LENGTH_SHORT)
-                                    .show()
-                            }
-                            onCopyCode()
-                        },
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
+                        // Big room code (36sp) so it's easy to read out to friends.
                         Text(
-                            text = "Copy",
-                            style = MaterialTheme.typography.labelLarge,
+                            text = state.roomCode,
+                            style = MaterialTheme.typography.displaySmall,
+                            color = MaterialTheme.colorScheme.primary,
                         )
+                        // Ink-style Copy button: yellow like Home's Join game, near-black text.
+                        InkButton(
+                            onClick = {
+                                coroutineScope.launch {
+                                    val clipData = ClipData.newPlainText("Room Code", state.roomCode)
+                                    val clipEntry = ClipEntry(clipData)
+                                    clipboard.setClipEntry(clipEntry)
+                                }
+                                if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) { // Android 12L and older
+                                    Toast.makeText(context, "Room code copied", Toast.LENGTH_SHORT)
+                                        .show()
+                                }
+                                onCopyCode()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = inkOnYellow(),
+                            shadow = 4.dp,
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                        ) {
+                            Text(text = "Copy")
+                        }
                     }
                 }
-            }
 
-            // Players card
-            GameCard {
-                Text(
-                    text = "Players (${state.players.size}/$MAX_PLAYERS)",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                PlayerGrid(players = state.players.take(MAX_PLAYERS))
-            }
+                // Players card
+                GameCard {
+                    Text(
+                        text = "Players (${state.players.size}/$MAX_PLAYERS)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    PlayerGrid(players = state.players.take(MAX_PLAYERS))
+                }
 
-            // Game settings card
-            GameCard {
-                Text(
-                    text = "Game settings",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                SettingRow(label = "Rounds", value = state.round.toString())
-                SettingRow(label = "Time", value = "${timeSeconds}s")
-                SettingRow(label = "Word list", value = wordList)
-            }
+                // Game settings card
+                GameCard {
+                    Text(
+                        text = "Game settings",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    SettingRow(label = "Rounds", value = state.round.toString())
+                    SettingRow(label = "Time", value = "${timeSeconds}s")
+                    SettingRow(label = "Word list", value = wordList)
+                }
 
-            Spacer(Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
 
-            // Bottom action
-            if (state.isHost) {
-                val canStart = state.players.size >= MIN_PLAYERS_TO_START
-                Button(
-                    onClick = onStart,
-                    enabled = canStart,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
+                // Bottom action
+                if (state.isHost) {
+                    val canStart = state.players.size >= MIN_PLAYERS_TO_START
+                    // Ink-style Start button (same look as End of Game's buttons).
+                    // When disabled, InkButton shows its own grey look with no shadow.
+                    InkButton(
+                        onClick = onStart,
+                        enabled = canStart,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp), // min, not fixed: big phone text can't get cut off
+                        shape = RoundedCornerShape(20.dp),
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                ) {
+                    ) {
+                        Text(
+                            text = if (canStart) "Start" else "Need $MIN_PLAYERS_TO_START+ players",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                } else {
                     Text(
-                        text = if (canStart) "Start" else "Need $MIN_PLAYERS_TO_START+ players",
+                        text = "Waiting for host…",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            } else {
-                Text(
-                    text = "Waiting for host…",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
 }
 
+/*
+ * A Lobby card in the ink style, like Home: white fill and a thick dark outline
+ * (same width as InkButton's). No shadow: only buttons get shadows.
+ */
 @Composable
 fun GameCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+        shape = RoundedCornerShape(18.dp), // same corners as InkButton
+        border = BorderStroke(InkOutlineWidth, MaterialTheme.colorScheme.onBackground),
         colors = CardDefaults.cardColors(containerColor = containerColor),
     ) {
         Column(
