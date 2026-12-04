@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkorporate_it.ui.component.InkButton
@@ -43,7 +42,8 @@ fun EndOfRoundScreen(
     val (windowWidth, windowHeight) = with(LocalDensity.current) {
         windowSize.width.toDp() to windowSize.height.toDp()
     }
-    val textScale = endOfRoundTextScale(windowHeight)
+    // The same text sizes as End of Game, so the two results screens match.
+    val textScale = endOfGameTextScale(windowHeight)
     val maxContentWidth = if (windowWidth >= 600.dp) 440.dp else 480.dp
 
     Box(
@@ -100,13 +100,6 @@ fun EndOfRoundScreen(
             }
         }
     }
-}
-
-/** Text size multiplier based on window height */
-fun endOfRoundTextScale(windowHeight: Dp): Float = when {
-    windowHeight <= 640.dp -> 0.9f
-    windowHeight >= 900.dp -> 1.05f
-    else -> 1f
 }
 
 @Composable
