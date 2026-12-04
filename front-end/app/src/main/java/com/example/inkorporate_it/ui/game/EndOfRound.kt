@@ -186,7 +186,7 @@ private fun PlayerResultsList(
                     // By id, not name, so two players with the same name never both get "You" (#259).
                     isMe = player.isMe,
                     textScale = textScale,
-                    // What each player got this turn, as "+N" before their total (#282 review, option B).
+                    // This turn's points, shown as "+N" before the total, so players see what they just earned.
                     pointsThisTurn = player.pointsThisTurn,
                 )
             }
