@@ -8,8 +8,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The app stays in portrait (#297): the game screens have no room for the canvas in
- * landscape, and strokes are sent in pixels (#254), so a landscape canvas would cut off
+ * The app stays in portrait: the game screens have no room for the canvas in
+ * landscape, and strokes are sent in pixels, so a landscape canvas would cut off
  * a drawing made in portrait.
  */
 @RunWith(AndroidJUnit4::class)
