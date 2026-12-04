@@ -92,8 +92,10 @@ fun EndOfRoundScreen(
                         Text(if (state.round >= state.totalRounds && state.totalRounds > 0) "View Final Standings" else "Start Next Round")
                     }
                 } else {
+                    // Nobody has to wait for the host: the server starts the next turn by itself
+                    // after TURN_RESULTS_SECONDS. The host's button only starts it sooner.
                     Text(
-                        text = "Waiting for host to continue...",
+                        text = "Next turn starts soon...",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
