@@ -276,6 +276,7 @@ internal fun GameSession.toUiState(): GameUiState {
                 isDrawing = player.playerId == room.drawerId,
                 hasGuessed = player.playerId in room.guessedIds,
                 pointsThisTurn = turnScores[player.playerId] ?: 0,
+                pointsThisRound = roundScores[player.playerId] ?: 0,
                 id = player.playerId,
                 isMe = player.playerId == myPlayerId,
             )
