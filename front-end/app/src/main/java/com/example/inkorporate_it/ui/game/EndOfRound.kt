@@ -103,7 +103,7 @@ fun EndOfRoundScreen(
 }
 
 @Composable
-fun Title(
+private fun Title(
     round: Int,
     totalRounds: Int,
     drawerName: String?,
