@@ -164,10 +164,13 @@ internal fun resultRowHeight(regionHeight: Dp): Dp =
  * [players] in join order, so the index is their join position. Explicit rather than relying on the
  * sort being stable.
  */
-internal fun rankPlayers(players: List<GamePlayer>): List<GamePlayer> =
+internal fun rankPlayers(
+    players: List<GamePlayer>,
+    points: (GamePlayer) -> Int = { it.score }, // what to rank by; End of Round passes the points it shows
+): List<GamePlayer> =
     players
         .withIndex()
-        .sortedWith(compareByDescending<IndexedValue<GamePlayer>> { it.value.score }
+        .sortedWith(compareByDescending<IndexedValue<GamePlayer>> { points(it.value) }
             .thenBy { it.index })
         .map { it.value }
 

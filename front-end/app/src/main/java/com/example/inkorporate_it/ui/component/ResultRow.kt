@@ -36,23 +36,31 @@ import com.example.inkorporate_it.ui.theme.InkorporateitTheme
  * One player in a results list (End of Game places 4 to 8, and End of Round):
  * place number, small blob, name, a "You" pill if it's this phone's player, and the score.
  *
+ * - score: the player's total. null = not shown (End of Round: totals are only on End of Game).
+ *
  * - rowHeight: the screen works it out from the space it has (30-46dp).
  * - isMe: true = adds the "You" pill. The row stays white: yellow means 1st place on this screen.
  * - textScale: makes all text a bit smaller or bigger (0.9 on short phones, 1.05 on tall ones).
  * - pointsThisTurn: End of Round shows the turn's points as "+N" before the total.
  *   null (End of Game) = no "+N".
+ * - pointsThisRound: End of Round shows the round's points so far as "+N" in gold, after the
+ *   turn's points and before the total. null (End of Game) = not shown.
+ *
+ * When either is shown, the three numbers get fixed widths, so ResultColumnLabels above the
+ * list lines up with them.
  */
 @Composable
 fun ResultRow(
     rank: Int,
     name: String,
-    score: Int,
+    score: Int?,
     avatar: Avatar,
     rowHeight: Dp,
     modifier: Modifier = Modifier,
     isMe: Boolean = false,
     textScale: Float = 1f,
     pointsThisTurn: Int? = null,
+    pointsThisRound: Int? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(rowHeight * 0.36f) // rounder ends on taller rows
@@ -101,15 +109,76 @@ fun ResultRow(
             if (isMe) YouPill(textScale)
         }
 
+        // Fixed widths only when there are labels to line up with; End of Game keeps its natural width.
+        val hasColumns = pointsThisTurn != null || pointsThisRound != null
+        fun column(width: Dp) = if (hasColumns) Modifier.width(width * textScale) else Modifier
+
         // This turn's points, just before the total. Dimmed at +0, so the players who scored stand out.
         if (pointsThisTurn != null) {
             Text(
                 text = "+$pointsThisTurn",
+                modifier = column(PointsColumnWidth),
                 style = semiBold(13.sp * textScale),
                 color = if (pointsThisTurn > 0) colors.primary else colors.onSurfaceVariant,
+                textAlign = TextAlign.End,
             )
         }
-        Text(text = score.toString(), style = textStyle, color = textColor)
+        // This round's points so far, in the theme's gold so they don't look like the turn's purple.
+        if (pointsThisRound != null) {
+            Text(
+                text = "+$pointsThisRound",
+                modifier = column(PointsColumnWidth),
+                style = semiBold(13.sp * textScale),
+                color = if (pointsThisRound > 0) colors.secondary else colors.onSurfaceVariant,
+                textAlign = TextAlign.End,
+            )
+        }
+        if (score != null) {
+            Text(
+                text = score.toString(),
+                modifier = column(TotalColumnWidth),
+                style = textStyle,
+                color = textColor,
+                textAlign = TextAlign.End,
+            )
+        }
+    }
+}
+
+// Widths of the number columns (before textScale), shared by ResultRow and ResultColumnLabels.
+private val PointsColumnWidth = 42.dp // "+120", "round"
+private val TotalColumnWidth = 44.dp  // "1240", "total"
+private val ColumnGap = 10.dp         // ResultRow's spacedBy
+private val RowSidePadding = 12.dp    // ResultRow's horizontal padding
+
+/*
+ * "turn", "round" (if showRound) and "total" (if showTotal) above the result rows, each in its column's color and
+ * right above its number. Uses the same widths, gaps and padding as ResultRow.
+ */
+@Composable
+fun ResultColumnLabels(
+    modifier: Modifier = Modifier,
+    textScale: Float = 1f,
+    showRound: Boolean = true, // false when the rows have no pointsThisRound
+    showTotal: Boolean = true, // false when the rows have no score
+) {
+    val colors = MaterialTheme.colorScheme
+    val style = semiBold(12.sp * textScale)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = RowSidePadding),
+        horizontalArrangement = Arrangement.spacedBy(ColumnGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) // over the place, blob and name
+        Text("turn", Modifier.width(PointsColumnWidth * textScale), style = style, color = colors.primary, textAlign = TextAlign.End)
+        if (showRound) {
+            Text("round", Modifier.width(PointsColumnWidth * textScale), style = style, color = colors.secondary, textAlign = TextAlign.End)
+        }
+        if (showTotal) {
+            Text("total", Modifier.width(TotalColumnWidth * textScale), style = style, color = colors.onSurface, textAlign = TextAlign.End)
+        }
     }
 }
 
@@ -157,6 +226,11 @@ fun ResultRowPreview() {
         ) {
             ResultRow(4, "Jerry", 640, Avatar(inkColor = Color(0xFF3B4FE0)), rowHeight = 46.dp, isMe = true)
             ResultRow(5, "Ava", 520, Avatar(inkColor = Color(0xFFF5883A)), rowHeight = 46.dp)
+            ResultColumnLabels()
+            ResultRow(
+                6, "Sam", 410, Avatar(inkColor = Color(0xFF2EAF6E)), rowHeight = 46.dp,
+                pointsThisTurn = 90, pointsThisRound = 210,
+            )
         }
     }
 }
