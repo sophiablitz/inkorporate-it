@@ -35,8 +35,8 @@ fun EndOfRoundScreen(
     modifier: Modifier = Modifier,
 ) {
     val drawerName = state.players.firstOrNull { it.isDrawing }?.name
-    // Sort players by total score descending
-    val ranked = state.players.sortedByDescending { it.score }
+    // Highest total first; ties go to whoever joined first, the same order as End of Game.
+    val ranked = rankPlayers(state.players)
     // Window size for scaling layout on small / large screens
     val windowSize = LocalWindowInfo.current.containerSize
     val (windowWidth, windowHeight) = with(LocalDensity.current) {
