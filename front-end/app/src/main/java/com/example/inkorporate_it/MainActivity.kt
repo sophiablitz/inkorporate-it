@@ -30,6 +30,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.model.AvatarSaver
+import com.example.inkorporate_it.model.BlobColors
 import com.example.inkorporate_it.model.DefaultNames
 import com.example.inkorporate_it.ui.frontendscreens.HomeScreen
 import com.example.inkorporate_it.ui.game.GameScreen
@@ -70,11 +71,12 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
 
                 // The player, kept in memory only (how to save it is not decided).
-                // First launch gets a random team name and the default blob.
-                // rememberSaveable + PlayerSaver keep the player when the phone rotates,
-                // or dark mode / font size changes. Closing the app still forgets it.
+                // First launch gets a random team name and a random blob color.
+                // rememberSaveable + AvatarSaver keep the player when the phone rotates,
+                // or dark mode / font size changes. Closing the app still forgets it,
+                // so the next launch picks a new random name and color.
                 var avatar by rememberSaveable(stateSaver = AvatarSaver) {
-                    mutableStateOf(Avatar())
+                    mutableStateOf(Avatar(inkColor = BlobColors.random()))
                 }
                 var username by rememberSaveable { mutableStateOf(DefaultNames.random()) }
 
