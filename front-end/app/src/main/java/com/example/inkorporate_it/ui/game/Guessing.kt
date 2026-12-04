@@ -201,6 +201,10 @@ fun GuessingScreen(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = inkOnYellow(), // near-black text on yellow
                     shadow = SEND_SHADOW,
+                    // Send the guess at the tap, not after the bounce: otherwise letters typed
+                    // during the bounce go out too, and a last-second tap could arrive too late.
+                    // Same timing as the keyboard's Send key.
+                    clickRightAway = true,
                 ) {
                     Text("Send")
                 }
