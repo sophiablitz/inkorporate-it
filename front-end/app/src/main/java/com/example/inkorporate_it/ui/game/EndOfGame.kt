@@ -153,21 +153,24 @@ internal fun endOfGameTextScale(windowHeight: Dp): Float = when {
 
 /**
  * Height of one row in places 4 to 8, from the height of their region:
- * 5 rows, 4 gaps of 8dp (32dp), 3dp for the last row's shadow and 12dp of air.
+ * 5 rows, 4 gaps of 8dp (32dp) and 12dp of air.
  * Kept between 30dp (still tappable-looking) and 46dp (not too chunky).
  */
 internal fun resultRowHeight(regionHeight: Dp): Dp =
-    ((regionHeight - 12.dp - 3.dp - 32.dp) / 5).coerceIn(30.dp, 46.dp)
+    ((regionHeight - 12.dp - 32.dp) / 5).coerceIn(30.dp, 46.dp)
 
 /**
  * Final leaderboard order: highest score first; ties go to whoever joined first. The server sends
  * [players] in join order, so the index is their join position. Explicit rather than relying on the
  * sort being stable.
  */
-internal fun rankPlayers(players: List<GamePlayer>): List<GamePlayer> =
+internal fun rankPlayers(
+    players: List<GamePlayer>,
+    points: (GamePlayer) -> Int = { it.score }, // what to rank by; End of Round passes the points it shows
+): List<GamePlayer> =
     players
         .withIndex()
-        .sortedWith(compareByDescending<IndexedValue<GamePlayer>> { it.value.score }
+        .sortedWith(compareByDescending<IndexedValue<GamePlayer>> { points(it.value) }
             .thenBy { it.index })
         .map { it.value }
 

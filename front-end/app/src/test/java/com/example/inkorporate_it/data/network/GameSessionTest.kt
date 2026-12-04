@@ -68,6 +68,23 @@ class GameSessionTest {
     }
 
     @Test
+    fun roundScoresAddUpEachTurnAndStartOverInANewRound() {
+        val turnOver = drawing.copy(phase = RoomPhase.TURN_OVER)
+        val round1 = GameSession(myPlayerId = "p2", room = drawing).after(
+            ServerMessage.TurnEnd("barn", mapOf("p1" to 50, "p2" to 151), turnOver),
+            ServerMessage.TurnStart(gettingReady.copy(drawerId = "p2"), "_____"),
+            ServerMessage.TurnEnd("horse", mapOf("p1" to 100, "p2" to 20), turnOver.copy(drawerId = "p2")),
+        )
+        assertEquals(mapOf("p1" to 150, "p2" to 171), round1.roundScores)
+
+        val round2 = round1.after(
+            ServerMessage.TurnStart(gettingReady.copy(round = 2), "____"),
+            ServerMessage.TurnEnd("tree", mapOf("p1" to 0, "p2" to 80), turnOver.copy(round = 2)),
+        )
+        assertEquals(mapOf("p1" to 0, "p2" to 80), round2.roundScores)
+    }
+
+    @Test
     fun startingToDrawKeepsTheWordAndTimeLeftSetsTheTimer() {
         val drawer = GameSession(myPlayerId = "p1", room = lobby).after(
             ServerMessage.TurnStart(gettingReady, "barn"),
