@@ -71,6 +71,7 @@ data class GamePlayer(
     val isDrawing: Boolean = false,
     val hasGuessed: Boolean = false,
     val pointsThisTurn: Int = 0, // this player's points from the last turn. Each player in the list has their own.
+    val pointsThisRound: Int = 0, // this player's points from every turn so far this round, the last one included.
     // true once this player has been the drawer this round (including right now).
     // When every player still in the room has, this is the round's last turn.
     val hasDrawnThisRound: Boolean = false,
