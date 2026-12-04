@@ -155,7 +155,7 @@ fun PlaceholderScreen(title: String, onBack: () -> Unit, modifier: Modifier = Mo
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(text = title, style = MaterialTheme.typography.headlineSmall)
-        InkButton(onClick = onBack) { Text("Back") } // ink style, white like Free Draw
+        InkButton(onClick = onBack) { Text("Back") } // ink style, white like Home's Free Draw button
     }
 }
 
