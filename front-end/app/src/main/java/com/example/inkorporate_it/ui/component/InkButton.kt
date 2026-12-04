@@ -166,7 +166,7 @@ fun InkButton(
     )
 
     // Material's clickable Surface makes itself at least 48dp. A smaller button
-    // (the 46dp settings gear) then gets squeezed back and drawn about 1 pixel off
+    // (a 46dp button, for example) then gets squeezed back and drawn about 1 pixel off
     // from its shadow, so the outline and shadow don't line up. Turning that off
     // here keeps the button exactly the size the caller asked for. Taps just
     // outside a small button still count: Compose widens the touch area by itself.
