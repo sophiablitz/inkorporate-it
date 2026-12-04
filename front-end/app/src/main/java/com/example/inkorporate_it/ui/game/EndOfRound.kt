@@ -2,6 +2,7 @@ package com.example.inkorporate_it.ui.game
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,12 +22,14 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.inkorporate_it.ui.component.InkButton
 import com.example.inkorporate_it.ui.component.ResultRow
 import com.example.inkorporate_it.ui.component.dotGrid
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
+import it.inkorporate.protocol.MAX_PLAYERS
 
 @Composable
 fun EndOfRoundScreen(
@@ -156,33 +159,50 @@ private fun PlayerResultsList(
     textScale: Float,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        itemsIndexed(players) { index, player ->
-            ResultRow(
-                rank = index + 1,
-                name = player.name,
-                score = player.score,
-                avatar = player.avatar,
-                rowHeight = 46.dp,
-                // By id, not name, so two players with the same name never both get "You" (#259).
-                isMe = player.isMe,
-                textScale = textScale,
-                // What each player got this turn, as "+N" before their total (#282 review, option B).
-                pointsThisTurn = player.pointsThisTurn,
-            )
+    // The rows shrink on short phones so all 8 players fit without scrolling: there are only a
+    // few seconds on this screen, too short to scroll to your own row.
+    BoxWithConstraints(modifier) {
+        val rowHeight = endOfRoundRowHeight(maxHeight)
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            itemsIndexed(players) { index, player ->
+                ResultRow(
+                    rank = index + 1,
+                    name = player.name,
+                    score = player.score,
+                    avatar = player.avatar,
+                    rowHeight = rowHeight,
+                    // By id, not name, so two players with the same name never both get "You" (#259).
+                    isMe = player.isMe,
+                    textScale = textScale,
+                    // What each player got this turn, as "+N" before their total (#282 review, option B).
+                    pointsThisTurn = player.pointsThisTurn,
+                )
+            }
         }
     }
 }
 
+/**
+ * Height of one row, from the height of the list's region: room for MAX_PLAYERS (8) rows,
+ * the 8dp gaps between them, and 3dp for the last row's shadow. Kept between 30dp and 46dp,
+ * like End of Game's rows. It counts 8 rows, not this game's players, so the rows don't change
+ * size when someone joins or leaves.
+ */
+internal fun endOfRoundRowHeight(regionHeight: Dp): Dp =
+    ((regionHeight - 3.dp - 8.dp * (MAX_PLAYERS - 1)) / MAX_PLAYERS).coerceIn(30.dp, 46.dp)
+
 // The preview players, with Jerry (p2) as this phone, so the previews show the "You" pill,
 // and some points this turn: Alejandro drew, Jerry guessed it, the others didn't.
 private val previewTurnPoints = mapOf("p1" to 60, "p2" to 90)
-private val previewRoundPlayers = previewPlayers.map {
-    it.copy(isMe = it.id == "p2", pointsThisTurn = previewTurnPoints[it.id] ?: 0)
-}
+// Getters, not stored vals: previewPlayers comes from GameUiState.kt, whose previews build ink
+// strokes, and ink needs native code that only a device has. As getters, EndOfRoundTest can
+// load this file on the computer.
+private val previewRoundPlayers: List<GamePlayer>
+    get() = previewPlayers.map {
+        it.copy(isMe = it.id == "p2", pointsThisTurn = previewTurnPoints[it.id] ?: 0)
+    }
 
 @Composable
 private fun EndOfRoundPreview() {
