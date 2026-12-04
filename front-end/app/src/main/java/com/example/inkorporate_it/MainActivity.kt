@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
@@ -28,6 +29,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.inkorporate_it.data.repository.ProfileRepository
 import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.model.AvatarSaver
 import com.example.inkorporate_it.model.DefaultNames
@@ -58,6 +60,9 @@ sealed interface AppRoute {
 }
 
 class MainActivity : ComponentActivity() {
+    // Saves the player's name and blob between launches (#277).
+    private val profiles by lazy { ProfileRepository(this) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // No connect() here: GameClient opens the app's socket the first time it sends.
@@ -69,18 +74,38 @@ class MainActivity : ComponentActivity() {
                 // Remembers which screens are open (the back stack) and moves between them.
                 val navController = rememberNavController()
 
-                // The player, kept in memory only (how to save it is not decided).
-                // First launch gets a random team name and the default blob.
-                // rememberSaveable + PlayerSaver keep the player when the phone rotates,
-                // or dark mode / font size changes. Closing the app still forgets it.
+                // The player. First launch gets a random team name and the default blob.
+                // rememberSaveable + AvatarSaver keep the player when the phone rotates,
+                // or dark mode / font size changes. ProfileRepository keeps it when the
+                // app is closed (#277).
                 var avatar by rememberSaveable(stateSaver = AvatarSaver) {
                     mutableStateOf(Avatar())
                 }
                 var username by rememberSaveable { mutableStateOf(DefaultNames.random()) }
 
+                // Load the saved player once per launch (not again after rotating), and
+                // only then start saving, so the random default never overwrites it.
+                var profileLoaded by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    if (!profileLoaded) {
+                        profiles.load()?.let { (savedName, savedAvatar) ->
+                            username = savedName
+                            avatar = savedAvatar
+                        }
+                        profileLoaded = true
+                    }
+                }
+                LaunchedEffect(username, avatar, profileLoaded) {
+                    if (profileLoaded) profiles.save(username, avatar)
+                }
+
                 // Why the last create or join failed, shown under Home's code field (#232).
                 // Cleared when the player tries again or edits the code.
                 var joinError by rememberSaveable { mutableStateOf<String?>(null) }
+
+                // Draw nothing until the saved player is loaded (a few milliseconds),
+                // so Home never flashes the random name first.
+                if (!profileLoaded) return@InkorporateitTheme
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     // innerPadding keeps content clear of the status and navigation bars.
