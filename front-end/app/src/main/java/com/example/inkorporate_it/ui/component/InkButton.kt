@@ -114,6 +114,8 @@ private const val PressHoldMillis = 90L
  * - outlineWidth: how thick the dark outline is (InkOutlineWidth unless the caller asks)
  * - onClick runs about 0.18 s after the tap, once the press bounce has played
  *   (instantly if shadow = 0.dp). Extra taps during the bounce are ignored.
+ * - clickRightAway = true: onClick runs at the tap instead, and the bounce only plays as
+ *   animation. For buttons whose action must use what's on screen at the tap (Send).
  */
 @Composable
 fun InkButton(
@@ -126,6 +128,7 @@ fun InkButton(
     shadow: Dp = 5.dp,
     outlineWidth: Dp = InkOutlineWidth,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+    clickRightAway: Boolean = false,
     content: @Composable RowScope.() -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -163,7 +166,7 @@ fun InkButton(
     )
 
     // Material's clickable Surface makes itself at least 48dp. A smaller button
-    // (the 46dp settings gear) then gets squeezed back and drawn about 1 pixel off
+    // (a 46dp button, for example) then gets squeezed back and drawn about 1 pixel off
     // from its shadow, so the outline and shadow don't line up. Turning that off
     // here keeps the button exactly the size the caller asked for. Taps just
     // outside a small button still count: Compose widens the touch area by itself.
@@ -174,13 +177,15 @@ fun InkButton(
                     currentOnClick() // nothing to animate, so no wait
                 } else if (!clickPending) {
                     clickPending = true
+                    if (clickRightAway) currentOnClick() // run now; the bounce below is just the look
                     scope.launch {
                         bouncing = true
                         delay(PressHoldMillis)   // button goes (or stays) down
                         bouncing = false
                         delay(PressHoldMillis)   // button pops back up
                         clickPending = false
-                        currentOnClick()         // now open the next screen, etc. (the latest onClick)
+                        // Usual case: now open the next screen, etc. (the latest onClick)
+                        if (!clickRightAway) currentOnClick()
                     }
                 }
             },

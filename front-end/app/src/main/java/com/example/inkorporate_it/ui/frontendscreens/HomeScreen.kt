@@ -2,9 +2,9 @@ package com.example.inkorporate_it.ui.frontendscreens
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,7 +62,7 @@ import com.example.inkorporate_it.ui.theme.extraBoldFontFamily
 
 /*
  * The Home screen. Three sections, top to bottom:
- * 15% title + settings, 35% avatar + Edit, 50% name, Create game, join with a code, Free Draw.
+ * 15% title, 35% avatar + Edit, 50% name, Create game, join with a code, Free Draw.
  * The look (outlines, hard shadows, colors) follows the colorful design.
  *
  * State hoisting: Home doesn't own the player or decide where buttons go.
@@ -73,7 +72,7 @@ import com.example.inkorporate_it.ui.theme.extraBoldFontFamily
  * - username / onUsernameChange: the player's name, and how to save a new one
  * - avatar / onAvatarChange: the player's blob, and how to save a new blob color
  * - joinError: text to show under the code field when joining failed (null = no error)
- * - onSettings, onCreateGame, onFreeDraw: button taps
+ * - onCreateGame, onFreeDraw: button taps
  *   (Edit on the blob opens the color sheet inside EditableAvatarBlob; color picks call onAvatarChange.)
  * - onJoinGame: Join tapped with a complete 6-digit code
  * - onJoinCodeChange: the player edited the code (MainActivity clears joinError then)
@@ -84,7 +83,6 @@ fun HomeScreen(
     avatar: Avatar,
     onUsernameChange: (String) -> Unit,
     onAvatarChange: (Avatar) -> Unit,
-    onSettings: () -> Unit,
     onCreateGame: () -> Unit,
     onJoinGame: (code: String) -> Unit,
     onFreeDraw: () -> Unit,
@@ -137,19 +135,19 @@ fun HomeScreen(
                     .widthIn(max = MAX_CONTENT_WIDTH)
                     .fillMaxWidth()
             ) {
-                // 1. Top row (at least 15%): title on the left, settings on the right.
-                Row(
+                // 1. Top (at least 15%): the title, centered.
+                // Box with contentAlignment = Center: the title sits in the middle of this area.
+                Box(
                     modifier = Modifier
                         .heightIn(min = topMinHeight)
                         .fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    contentAlignment = Alignment.Center
                 ) {
                     // Title: "inkorporate" in Sniglet Regular (with Home's usual fake bold),
                     // then ".it" in the real Sniglet ExtraBold font and the theme's primary color.
                     // buildAnnotatedString = one piece of text where parts can have their own style.
                     // SpanStyle = the style for the part inside withStyle { }.
-                    // weight(1f): the title takes all the width the settings button doesn't.
+                    // fillMaxWidth + TextAlign.Center: the text is centered across the whole row.
                     // autoSize: starts at displayMedium (45sp) and steps down until it fits on one
                     // line, so it doesn't wrap on narrow phones.
                     Text(
@@ -167,28 +165,14 @@ fun HomeScreen(
                         },
                         style = MaterialTheme.typography.displayMedium,
                         color = MaterialTheme.colorScheme.onBackground,
+                        textAlign = TextAlign.Center,
                         maxLines = 1,
                         autoSize = TextAutoSize.StepBased(
                             minFontSize = 24.sp,
                             maxFontSize = MaterialTheme.typography.displayMedium.fontSize
                         ),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
-
-                    // Settings gear: a small rounded square. What it opens is UNDECIDED (stub).
-                    InkButton(
-                        onClick = onSettings,
-                        shape = RoundedCornerShape(15.dp),
-                        shadow = 4.dp, // 4-5dp shadows on Home's buttons
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.size(46.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_settings),
-                            contentDescription = "Settings", // read out by screen readers
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
                 }
 
                 // 2. Avatar (the rest, 35% normally): the biggest square that fits, so the blob
@@ -484,7 +468,6 @@ private fun HomeScreenPreview() {
                 username = "Alejandro",
                 avatar = Avatar(),
                 onUsernameChange = {},
-                onSettings = {},
                 onAvatarChange = {},
                 onCreateGame = {},
                 onJoinGame = {},
@@ -503,7 +486,6 @@ private fun HomeScreenDarkPreview() {
                 username = "Jerry",
                 avatar = Avatar(),
                 onUsernameChange = {},
-                onSettings = {},
                 onAvatarChange = {},
                 onCreateGame = {},
                 onJoinGame = {},
@@ -522,7 +504,6 @@ private fun HomeScreenJoinErrorPreview() {
                 username = "Jerry",
                 avatar = Avatar(),
                 onUsernameChange = {},
-                onSettings = {},
                 onAvatarChange = {},
                 onCreateGame = {},
                 onJoinGame = {},
