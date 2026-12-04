@@ -133,7 +133,10 @@ class MainActivity : ComponentActivity() {
                         composable<AppRoute.FreeDraw> {
                             PlaceholderScreen(
                                 title = "Free Draw (placeholder)",
-                                onBack = { navController.popBackStack() },
+                                // Back to Home, never past it. The Back button runs this after its
+                                // bounce (~0.18 s); if the phone's back gesture already went Home,
+                                // a plain popBackStack() would pop Home too and leave a white screen.
+                                onBack = { navController.popBackStack<AppRoute.Home>(inclusive = false) },
                             )
                         }
                     }
