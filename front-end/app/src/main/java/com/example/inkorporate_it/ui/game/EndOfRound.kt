@@ -155,13 +155,19 @@ private fun PlayerResultsList(
                 // By id, not name, so two players with the same name never both get "You" (#259).
                 isMe = player.isMe,
                 textScale = textScale,
+                // What each player got this turn, as "+N" before their total (#282 review, option B).
+                pointsThisTurn = player.pointsThisTurn,
             )
         }
     }
 }
 
-// The preview players, with Jerry (p2) as this phone, so the previews show the "You" pill.
-private val previewRoundPlayers = previewPlayers.map { it.copy(isMe = it.id == "p2") }
+// The preview players, with Jerry (p2) as this phone, so the previews show the "You" pill,
+// and some points this turn: Alejandro drew, Jerry guessed it, the others didn't.
+private val previewTurnPoints = mapOf("p1" to 60, "p2" to 90)
+private val previewRoundPlayers = previewPlayers.map {
+    it.copy(isMe = it.id == "p2", pointsThisTurn = previewTurnPoints[it.id] ?: 0)
+}
 
 @Composable
 private fun EndOfRoundPreview() {
