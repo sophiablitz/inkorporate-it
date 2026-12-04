@@ -30,11 +30,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.inkorporate_it.model.Avatar
 import com.example.inkorporate_it.model.AvatarSaver
+import com.example.inkorporate_it.model.DefaultNames
 import com.example.inkorporate_it.ui.frontendscreens.HomeScreen
 import com.example.inkorporate_it.ui.game.GameScreen
 import com.example.inkorporate_it.ui.theme.InkorporateitTheme
 import kotlinx.serialization.Serializable
-import kotlin.random.Random
 
 /*
  * The app's screens, as type-safe Navigation Compose routes.
@@ -58,9 +58,6 @@ sealed interface AppRoute {
 }
 
 class MainActivity : ComponentActivity() {
-    // Names picked at random on first launch. Add more team names here.
-    private val DefaultNames = listOf("Alejandro", "Jerry", "Jorge", "Ismael")
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // No connect() here: GameClient opens the app's socket the first time it sends.
@@ -79,7 +76,7 @@ class MainActivity : ComponentActivity() {
                 var avatar by rememberSaveable(stateSaver = AvatarSaver) {
                     mutableStateOf(Avatar())
                 }
-                var username by rememberSaveable { mutableStateOf(randomDefaultUsername()) }
+                var username by rememberSaveable { mutableStateOf(DefaultNames.random()) }
 
                 // Why the last create or join failed, shown under Home's code field (#232).
                 // Cleared when the player tries again or edits the code.
@@ -152,14 +149,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    /*
-     * The player you get on first launch: a random team name and the default blob.
-     * `random` can be swapped in tests so the result is predictable.
-     */
-    private fun randomDefaultUsername(random: Random = Random): String {
-        return DefaultNames.random(random)
     }
 }
 
