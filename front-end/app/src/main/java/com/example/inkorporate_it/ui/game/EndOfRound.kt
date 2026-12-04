@@ -62,8 +62,8 @@ fun EndOfRoundScreen(
                 .widthIn(max = maxContentWidth)
                 .fillMaxWidth(),
         ) {
-            // Title Header: "Round 1 of *** Results"
-            Title(
+            // "Round 1 of 3", whose turn just ended, and the word
+            RoundTitle(
                 round = state.round,
                 totalRounds = state.totalRounds,
                 drawerName = drawerName,
@@ -109,7 +109,7 @@ fun EndOfRoundScreen(
 }
 
 @Composable
-private fun Title(
+private fun RoundTitle(
     round: Int,
     totalRounds: Int,
     drawerName: String?,
@@ -124,9 +124,9 @@ private fun Title(
     ) {
         // Main Title
         Text(
-            text = if (totalRounds > 0) "Round $round of $totalRounds" else "Round Results",
+            text = if (totalRounds > 0) "Round $round of $totalRounds" else "Round results",
             style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp * textScale),
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold, // the same weight as End of Game
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
@@ -204,8 +204,14 @@ private val previewRoundPlayers: List<GamePlayer>
         it.copy(isMe = it.id == "p2", pointsThisTurn = previewTurnPoints[it.id] ?: 0)
     }
 
+// 8 players, for the small-phone preview: the rows have to shrink to fit.
+private val previewEightPlayers: List<GamePlayer>
+    get() = previewFinalPlayers.mapIndexed { i, player ->
+        player.copy(pointsThisTurn = listOf(120, 0, 90, 60, 0, 30, 0, 0)[i])
+    }
+
 @Composable
-private fun EndOfRoundPreview() {
+private fun EndOfRoundPreview(isHost: Boolean, players: List<GamePlayer> = previewRoundPlayers) {
     InkorporateitTheme(dynamicColor = false) {
         Surface {
             EndOfRoundScreen(
@@ -213,8 +219,8 @@ private fun EndOfRoundPreview() {
                     phase = GamePhase.RoundOver,
                     round = 1,
                     totalRounds = 3,
-                    isHost = true,
-                    players = previewRoundPlayers,
+                    isHost = isHost,
+                    players = players,
                     wordHint = "barn",
                 ),
                 onContinueGame = {},
@@ -225,24 +231,12 @@ private fun EndOfRoundPreview() {
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "End of round - Host")
 @Composable
-fun EndOfRoundScreenPreview() = EndOfRoundPreview()
+private fun EndOfRoundScreenPreview() = EndOfRoundPreview(isHost = true)
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844, name = "End of round - Guesser")
 @Composable
-fun EndOfRoundScreenGuesserPreview() {
-    InkorporateitTheme(dynamicColor = false) {
-        Surface {
-            EndOfRoundScreen(
-                state = previewGuesserState.copy(
-                    phase = GamePhase.RoundOver,
-                    round = 1,
-                    totalRounds = 3,
-                    isHost = false,
-                    players = previewRoundPlayers,
-                    wordHint = "barn",
-                ),
-                onContinueGame = {},
-            )
-        }
-    }
-}
+private fun EndOfRoundScreenGuesserPreview() = EndOfRoundPreview(isHost = false)
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 640, name = "End of round - small phone, 8 players")
+@Composable
+private fun EndOfRoundScreenSmallPreview() = EndOfRoundPreview(isHost = false, players = previewEightPlayers)
