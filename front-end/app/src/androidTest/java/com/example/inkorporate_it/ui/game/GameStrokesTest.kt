@@ -26,7 +26,7 @@ class GameStrokesTest {
         val session = GameSession(
             myPlayerId = "p1",
             room = Room(code = "012345", phase = RoomPhase.DRAWING, hostId = "p1", players = emptyList()),
-            strokes = listOf(
+            canvas = listOf(
                 StrokePart(1, listOf(Point(0.25f, 0.5f), Point(0.75f, 0.5f)), color = "#3B4FE0", width = 12f),
             ),
         )

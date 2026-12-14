@@ -53,7 +53,7 @@ class GameSessionTest {
     fun aNewTurnClearsTheLastOne() {
         val endOfTurn = GameSession(myPlayerId = "p2", room = drawing)
             .after(
-                ServerMessage.Stroke(part(1)),
+                ServerMessage.Stroke(part(1), version = 1),
                 ServerMessage.Chat("p2", "box?"),
                 ServerMessage.TurnEnd("barn", mapOf("p2" to 151), drawing.copy(phase = RoomPhase.TURN_OVER)),
             )
@@ -98,15 +98,83 @@ class GameSessionTest {
     }
 
     @Test
-    fun strokePartsJoinUpAndUndoRemovesTheNewest() {
+    fun strokePartsJoinUpAndStrokeRemovedRemovesTheOneItNames() {
         val session = GameSession(room = drawing).after(
-            ServerMessage.Stroke(part(1, done = false)),
-            ServerMessage.Stroke(part(1)),
-            ServerMessage.Stroke(part(2)),
-            ServerMessage.Undo,
+            ServerMessage.Stroke(part(1, done = false), version = 1),
+            ServerMessage.Stroke(part(1), version = 2),
+            ServerMessage.Stroke(part(2), version = 3),
+            ServerMessage.StrokeRemoved(2, version = 4),
         )
         assertEquals(1, session.strokes.size)
         assertEquals(2, session.strokes.single().points.size)
+        assertEquals(4, session.canvasVersion)
+    }
+
+    @Test
+    fun aMissedVersionWaitsForTheWholeCanvasThenCarriesOn() {
+        val missed = GameSession(room = drawing).after(
+            ServerMessage.Stroke(part(1), version = 1),
+            ServerMessage.Stroke(part(3), version = 3), // version 2 never arrived
+        )
+        assertTrue(missed.waitingForCanvas)
+        assertEquals(listOf(1), missed.strokes.map { it.strokeId })
+
+        val synced = missed.after(
+            ServerMessage.CanvasCleared(version = 4), // the whole canvas is on its way, and has this already
+            ServerMessage.Canvas(listOf(part(2), part(3)), version = 4),
+            ServerMessage.Stroke(part(4), version = 5),
+        )
+        assertFalse(synced.waitingForCanvas)
+        assertEquals(listOf(2, 3, 4), synced.strokes.map { it.strokeId })
+    }
+
+    @Test
+    fun theDrawersOwnActionsShowOnTopUntilTheServerSettlesThem() {
+        val drawer = GameSession(myPlayerId = "p1", room = drawing)
+            .withMyActions(listOf(DrawingAction.AddPart(1, part(1)), DrawingAction.AddPart(2, part(2)), DrawingAction.Remove(3, 1)))
+        assertEquals(listOf(2), drawer.strokes.map { it.strokeId })
+
+        // The server's copy of stroke 1 comes back (ack 1): it's in canvas now, not shown twice.
+        val oneBack = drawer.apply(ServerMessage.Stroke(part(1), version = 1, ack = 1))
+        assertEquals(listOf(DrawingAction.AddPart(2, part(2)), DrawingAction.Remove(3, 1)), oneBack.myActions)
+        assertEquals(listOf(2), oneBack.strokes.map { it.strokeId })
+
+        val allBack = oneBack.after(
+            ServerMessage.Stroke(part(2), version = 2, ack = 2),
+            ServerMessage.StrokeRemoved(1, version = 3, ack = 3),
+        )
+        assertTrue(allBack.myActions.isEmpty())
+        assertEquals(listOf(part(2)), allBack.strokes)
+    }
+
+    @Test
+    fun aStrokeTheServerRefusedDisappearsFromTheDrawersCanvas() {
+        // Drawn while getting ready (#256): before v2 the drawer kept it and nobody else saw it.
+        val drawer = GameSession(myPlayerId = "p1", room = gettingReady)
+            .withMyActions(listOf(DrawingAction.AddPart(1, part(1))))
+            .apply(ServerMessage.Canvas(emptyList(), version = 0, ack = 1))
+        assertTrue(drawer.strokes.isEmpty())
+        assertTrue(drawer.myActions.isEmpty())
+    }
+
+    @Test
+    fun strokeIdsAreNeverReusedInATurnEvenAfterAnUndo() {
+        val drawer = GameSession(myPlayerId = "p1", room = drawing)
+            .withMyActions(listOf(DrawingAction.AddPart(1, part(1)), DrawingAction.AddPart(2, part(2)), DrawingAction.Remove(3, 2)))
+        // Before v2 the next stroke took the undone stroke's id, and the server refused it
+        // if that undo had been lost.
+        assertEquals(3, drawer.nextStrokeId())
+        assertEquals(3, drawer.lastSeq)
+    }
+
+    @Test
+    fun aNewTurnStartsTheCanvasAndTheNumberingOver() {
+        val drawer = GameSession(myPlayerId = "p1", room = drawing)
+            .apply(ServerMessage.Stroke(part(1), version = 1, ack = 1))
+            .withMyActions(listOf(DrawingAction.AddPart(2, part(2))))
+            .apply(ServerMessage.TurnStart(gettingReady.copy(drawerId = "p2"), "____"))
+        assertEquals(GameSession(myPlayerId = "p1", room = gettingReady.copy(drawerId = "p2"), word = "____"), drawer)
+        assertEquals(1, drawer.nextStrokeId())
     }
 
     @Test

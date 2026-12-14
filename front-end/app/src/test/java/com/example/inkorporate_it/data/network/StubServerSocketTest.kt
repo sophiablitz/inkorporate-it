@@ -2,6 +2,7 @@ package com.example.inkorporate_it.data.network
 
 import it.inkorporate.protocol.Avatar
 import it.inkorporate.protocol.ErrorCode
+import it.inkorporate.protocol.Point
 import it.inkorporate.protocol.RoomPhase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +71,23 @@ class StubServerSocketTest {
         assertEquals(StubServerSocket.ERROR_CHAT_REPLY, (session.error as GameError.FromServer).message)
         assertTrue(session.chat.none { it.text == StubServerSocket.ERROR_CHAT })
         assertTrue(session.room != null) // still in the room
+    }
+
+    @Test
+    fun yourStrokesComeBackSettledAndOneDrawnBeforeTheTimerStartsDisappears() = runBlocking {
+        client.createRoom("Jorge", Avatar())
+        client.startGame()
+        client.sendStroke(listOf(Point(0.1f, 0.1f)), "#000000", 8f) // still getting ready: refused
+        assertTrue(client.state.value.strokes.isEmpty())
+
+        client.startDrawing()
+        client.sendStroke(listOf(Point(0.2f, 0.2f)), "#000000", 8f)
+        client.sendStroke(listOf(Point(0.3f, 0.3f)), "#000000", 8f)
+        client.undo()
+        val session = client.state.value
+        assertTrue(session.myActions.isEmpty()) // every action came back from the "server"
+        assertEquals(listOf(2), session.strokes.map { it.strokeId })
+        assertEquals(session.canvas, session.strokes)
     }
 
     @Test

@@ -30,9 +30,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * call: serialization stays inside the socket). Adapted from Sophia's GameClient on
  * front-end/game-client.
  *
- * The server decides everything (phase, who draws, scores). After a send, GameClient
- * waits for the server's answer to change `state`, with one exception: the drawer's own
- * strokes, undos and clears, which the server doesn't echo back to the drawer.
+ * The server decides everything (phase, who draws, scores, the canvas). After a send,
+ * GameClient waits for the server's answer to change `state`, with one exception: the
+ * drawer's own strokes, undos and clears show straight away, numbered with seq, and stay
+ * on top of the server's canvas until the server deals with them (protocol v2, "The
+ * canvas" in shared/'s Protocol.kt, and GameSession).
  *
  * - socket: the app's one connection (InkorporateApp.socket). It outlives this client.
  * - scope: how long to keep listening. GameViewModel passes viewModelScope, so listening
@@ -40,7 +42,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class GameClient(
     private val socket: GameSocket,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) {
 
     private val _state = MutableStateFlow(GameSession())
@@ -61,7 +63,13 @@ class GameClient(
     init {
         // Listen before anything is sent, so no answer is missed.
         scope.launch {
-            socket.incoming.collect { message -> _state.update { it.apply(message) } }
+            socket.incoming.collect { message ->
+                var missedOne = false
+                _state.update { old -> old.apply(message).also { missedOne = !old.waitingForCanvas && it.waitingForCanvas } }
+                // A canvas version this phone didn't expect: ask for the whole canvas.
+                // Launched, so listening doesn't wait on the send.
+                if (missedOne) scope.launch { send(ClientMessage.SyncCanvas) }
+            }
         }
         scope.launch {
             // Don't replace an error the screen hasn't shown yet.
@@ -118,31 +126,46 @@ class GameClient(
      *
      * The server drops any part with more than MAX_POINTS_PER_PART points, so a long
      * stroke goes out as several parts with the same strokeId. Only the last one is done.
+     * Each part is its own action, with its own seq.
      */
     suspend fun sendStroke(points: List<Point>, color: String, width: Float) {
         if (points.isEmpty()) return
-        drawing.withLock {
-            val id = (_state.value.strokes.maxOfOrNull { it.strokeId } ?: 0) + 1
-            _state.update { it.withStroke(StrokePart(id, points, color, width, done = true)) }
-
+        act { session ->
+            val id = session.nextStrokeId()
             val parts = points.chunked(MAX_POINTS_PER_PART)
-            for ((index, part) in parts.withIndex()) {
-                val done = index == parts.lastIndex
-                if (!send(ClientMessage.Stroke(StrokePart(id, part, color, width, done)))) return
+            parts.mapIndexed { index, part ->
+                DrawingAction.AddPart(session.lastSeq + index + 1, StrokePart(id, part, color, width, done = index == parts.lastIndex))
             }
         }
     }
 
-    /** Drawer only: remove the newest stroke, on this phone and everyone else's. */
-    suspend fun undo() = drawing.withLock {
-        _state.update { it.copy(strokes = it.strokes.dropLast(1)) }
-        send(ClientMessage.Undo)
+    /**
+     * Drawer only: remove the newest stroke on this phone's canvas, here and on everyone
+     * else's. The undo names that stroke, so the server can't remove a different one.
+     */
+    suspend fun undo() = act { session ->
+        listOfNotNull(session.strokes.lastOrNull()?.let { DrawingAction.Remove(session.lastSeq + 1, it.strokeId) })
     }
 
     /** Drawer only: clear the canvas for everyone, this phone included. */
-    suspend fun clearCanvas() = drawing.withLock {
-        _state.update { it.copy(strokes = emptyList()) }
-        send(ClientMessage.ClearCanvas)
+    suspend fun clearCanvas() = act { session -> listOf(DrawingAction.Clear(session.lastSeq + 1)) }
+
+    /**
+     * One drawing action from the drawer: [actionsFor] turns the current session into the
+     * actions to take (numbered from lastSeq + 1). They show on this phone at once, then go
+     * to the server in order. If a send fails, the action stays on this phone's screen.
+     *
+     * The [drawing] lock keeps one action's sends together, so an undo can't land between
+     * two parts of a long stroke.
+     */
+    private suspend fun act(actionsFor: (GameSession) -> List<DrawingAction>) = drawing.withLock {
+        var actions = emptyList<DrawingAction>()
+        // update may run its block more than once if a server message lands at the same
+        // time, so the actions are worked out inside it, from the session it applies to.
+        _state.update { session -> actionsFor(session).also { actions = it }.let(session::withMyActions) }
+        for (action in actions) {
+            if (!send(action.toMessage())) return@withLock
+        }
     }
 
     /** Forget the last error, once the screen has shown it. */
