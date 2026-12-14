@@ -153,36 +153,114 @@ class TurnManagerTest {
     // --- drawing and guessing ---
 
     @Test
-    fun `the drawer's strokes reach everyone else, and guessers can't draw`() = runTest {
+    fun `each stroke goes to everyone with the next canvas version, and only the drawer's copy has the ack`() = runTest {
         val game = game()
         game.onStartGame(host.player)
         game.onStartDrawing(host.player)
 
-        game.onStroke(host.player, stroke(1))
-        game.onUndo(host.player)
-        assertEquals(1, ana.all<ServerMessage.Stroke>().size)
-        assertEquals(1, ana.all<ServerMessage.Undo>().size)
-        assertTrue(host.all<ServerMessage.Stroke>().isEmpty()) // not echoed back to the drawer
-
-        game.onStroke(ana.player, stroke(2))
-        assertEquals(ErrorCode.NOT_DRAWER, ana.lastError())
+        game.onStroke(host.player, stroke(1), seq = 1)
+        game.onStroke(host.player, stroke(2), seq = 2)
+        assertEquals(listOf(ServerMessage.Stroke(stroke(1), 1), ServerMessage.Stroke(stroke(2), 2)), ana.all<ServerMessage.Stroke>())
+        assertEquals(listOf(ServerMessage.Stroke(stroke(1), 1, ack = 1), ServerMessage.Stroke(stroke(2), 2, ack = 2)), host.all<ServerMessage.Stroke>())
     }
 
     @Test
-    fun `clear and undo reach everyone else, and a refused stroke doesn't`() = runTest {
+    fun `undo removes the stroke it names, for everyone, and guessers can't draw`() = runTest {
         val game = game()
         game.onStartGame(host.player)
         game.onStartDrawing(host.player)
+        game.onStroke(host.player, stroke(1), seq = 1)
+        game.onStroke(host.player, stroke(2), seq = 2)
 
-        game.onUndo(host.player) // nothing to undo
-        game.onStroke(host.player, stroke(1))
-        game.onStroke(host.player, stroke(1)) // stroke 1 is already done
-        game.onClearCanvas(host.player)
-        game.onStroke(host.player, stroke(1)) // the canvas is empty again, so id 1 is free
+        game.onUndo(host.player, strokeId = 1, seq = 3)
+        assertEquals(ServerMessage.StrokeRemoved(1, version = 3), ana.last<ServerMessage.StrokeRemoved>())
+        assertEquals(ServerMessage.StrokeRemoved(1, version = 3, ack = 3), host.last<ServerMessage.StrokeRemoved>())
+        game.onClearCanvas(host.player, seq = 4)
+        assertEquals(ServerMessage.CanvasCleared(version = 4), ana.last<ServerMessage.CanvasCleared>())
+        assertEquals(ServerMessage.CanvasCleared(version = 4, ack = 4), host.last<ServerMessage.CanvasCleared>())
 
-        assertTrue(ana.all<ServerMessage.Undo>().isEmpty())
-        assertEquals(2, ana.all<ServerMessage.Stroke>().size)
-        assertEquals(1, ana.all<ServerMessage.ClearCanvas>().size)
+        game.onStroke(ana.player, stroke(5), seq = 1)
+        game.onUndo(ana.player, strokeId = 2, seq = 2)
+        assertEquals(ErrorCode.NOT_DRAWER, ana.lastError())
+        assertEquals(1, ana.all<ServerMessage.CanvasCleared>().size + ana.all<ServerMessage.Canvas>().size)
+    }
+
+    @Test
+    fun `a stroke drawn while getting ready is refused, and only the drawer gets the canvas back (#256)`() = runTest {
+        val game = game()
+        game.onStartGame(host.player)
+        game.onStroke(host.player, stroke(1), seq = 1)
+
+        // The drawer's phone already shows stroke 1. This empty canvas with ack 1 takes it away.
+        assertEquals(ServerMessage.Canvas(emptyList(), version = 0, ack = 1), host.last<ServerMessage.Canvas>())
+        assertTrue(ana.all<ServerMessage.Canvas>().isEmpty() && ana.all<ServerMessage.Stroke>().isEmpty())
+        assertTrue(warnings.isEmpty()) // nothing went wrong on the server's side
+
+        game.onStartDrawing(host.player)
+        game.onStroke(host.player, stroke(2), seq = 2)
+        assertEquals(ServerMessage.Stroke(stroke(2), version = 1), ana.last<ServerMessage.Stroke>())
+    }
+
+    @Test
+    fun `a reused stroke id or an undo of a missing stroke is refused, with the canvas to the drawer`() = runTest {
+        val game = game()
+        game.onStartGame(host.player)
+        game.onStartDrawing(host.player)
+        game.onStroke(host.player, stroke(1), seq = 1)
+        game.onStroke(host.player, stroke(2), seq = 2)
+        game.onUndo(host.player, strokeId = 2, seq = 3)
+
+        game.onStroke(host.player, stroke(2), seq = 4) // the id of the stroke just undone
+        assertEquals(ServerMessage.Canvas(listOf(stroke(1)), version = 3, ack = 4), host.last<ServerMessage.Canvas>())
+        game.onUndo(host.player, strokeId = 7, seq = 5)
+        assertEquals(ServerMessage.Canvas(listOf(stroke(1)), version = 3, ack = 5), host.last<ServerMessage.Canvas>())
+        assertEquals(2, ana.all<ServerMessage.Stroke>().size) // ana saw neither
+    }
+
+    @Test
+    fun `an action with a seq already dealt with is skipped, so a resent one isn't applied twice`() = runTest {
+        val game = game()
+        game.onStartGame(host.player)
+        game.onStartDrawing(host.player)
+        game.onStroke(host.player, StrokePart(1, listOf(Point(0.1f, 0.1f)), "#000000", done = false), seq = 1)
+        game.onStroke(host.player, StrokePart(1, listOf(Point(0.1f, 0.1f)), "#000000", done = false), seq = 1)
+        game.onClearCanvas(host.player, seq = 2)
+        game.onClearCanvas(host.player, seq = 2)
+
+        assertEquals(1, ana.all<ServerMessage.Stroke>().size)
+        assertEquals(1, ana.all<ServerMessage.CanvasCleared>().size)
+        assertTrue(host.all<ServerMessage.Canvas>().isEmpty())
+    }
+
+    @Test
+    fun `sync_canvas sends the whole canvas, oldest first, with the ack only for the drawer`() = runTest {
+        val game = game()
+        game.onStartGame(host.player)
+        game.onStartDrawing(host.player)
+        game.onStroke(host.player, stroke(1), seq = 1)
+        game.onStroke(host.player, stroke(2), seq = 2)
+        game.onUndo(host.player, strokeId = 1, seq = 3)
+        game.onStroke(host.player, stroke(3), seq = 4)
+
+        game.onSyncCanvas(ana.player)
+        assertEquals(ServerMessage.Canvas(listOf(stroke(2), stroke(3)), version = 4), ana.last<ServerMessage.Canvas>())
+        game.onSyncCanvas(host.player)
+        assertEquals(ServerMessage.Canvas(listOf(stroke(2), stroke(3)), version = 4, ack = 4), host.last<ServerMessage.Canvas>())
+    }
+
+    @Test
+    fun `a new turn starts the canvas at version 0, with seq and stroke ids from 1 again`() = runTest {
+        val game = game()
+        game.onStartGame(host.player)
+        game.onStartDrawing(host.player)
+        game.onStroke(host.player, stroke(1), seq = 1)
+        game.onChat(ana.player, "barn")
+        waitForResults()
+
+        game.onStartDrawing(ana.player)
+        game.onStroke(ana.player, stroke(1), seq = 1)
+        assertEquals(ServerMessage.Stroke(stroke(1), version = 1), host.last<ServerMessage.Stroke>())
+        assertEquals(ServerMessage.Stroke(stroke(1), version = 1, ack = 1), ana.last<ServerMessage.Stroke>())
     }
 
     @Test
@@ -190,18 +268,18 @@ class TurnManagerTest {
         val game = game()
         game.onStartGame(host.player)
         game.onStartDrawing(host.player)
-        game.onStroke(host.player, stroke(1))
+        game.onStroke(host.player, stroke(1), seq = 1)
         assertTrue(warnings.isEmpty())
 
-        game.onStroke(host.player, stroke(1)) // stroke 1 is already done
-        game.onStroke(host.player, stroke(1))
+        game.onStroke(host.player, stroke(1), seq = 2) // stroke 1 is already done
+        game.onStroke(host.player, stroke(1), seq = 3)
         assertEquals(listOf("Room 123456: refused stroke 1 from player host (1 points)"), warnings)
 
         game.onChat(ana.player, "barn")
         waitForResults()
         game.onStartDrawing(ana.player)
-        game.onStroke(ana.player, stroke(1))
-        game.onStroke(ana.player, stroke(1))
+        game.onStroke(ana.player, stroke(1), seq = 1)
+        game.onStroke(ana.player, stroke(1), seq = 2)
         assertEquals(2, warnings.size) // a new turn, so it warns again
     }
 

@@ -159,7 +159,7 @@ class GameFlowTest {
                 wordFor[room.round to turns] = start.word
                 sendGame(ClientMessage.StartDrawing)
                 next<ServerMessage.RoomUpdate> { it.room.phase == RoomPhase.DRAWING }
-                sendGame(ClientMessage.Stroke(StrokePart(1, listOf(Point(0.5f, 0.5f)), "#000000")))
+                sendGame(ClientMessage.Stroke(StrokePart(1, listOf(Point(0.5f, 0.5f)), "#000000"), seq = 1))
             } else {
                 val word = waitForWord(room.round to turns)
                 assertEquals(hiddenWord(word), start.word) // blanks, never the word
