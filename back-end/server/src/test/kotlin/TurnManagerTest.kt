@@ -3,6 +3,7 @@ package it.inkorporate
 import it.inkorporate.protocol.CloseReason
 import it.inkorporate.protocol.ErrorCode
 import it.inkorporate.protocol.Point
+import it.inkorporate.protocol.RECONNECT_GRACE_SECONDS
 import it.inkorporate.protocol.RoomPhase
 import it.inkorporate.protocol.RoomSettings
 import it.inkorporate.protocol.SECONDS_TO_START
@@ -43,6 +44,9 @@ class TurnManagerTest {
     /** Every warning the game logged. */
     private val warnings = mutableListOf<String>()
 
+    /** How many times the game told the server it closed. */
+    private var closedCalls = 0
+
     /** A game with host and ana in the lobby. The word is always "barn". */
     private fun TestScope.game(rounds: Int = 3): TurnManager {
         val game = TurnManager(
@@ -52,11 +56,15 @@ class TurnManagerTest {
             settings = RoomSettings(rounds = rounds, turnSeconds = 80),
             now = { testScheduler.currentTime },
             warn = { warnings += it },
+            onClosed = { closedCalls++ },
         )
         game.onCreated()
         assertEquals(null, game.join(ana.player))
         return game
     }
+
+    /** Lets a dropped player's seat run out (RECONNECT_GRACE_SECONDS). */
+    private fun TestScope.waitForSeatToRunOut() = advanceTimeBy(RECONNECT_GRACE_SECONDS * 1_000L + 1)
 
     /** Lets the turn's results run out, so the next turn (or the end of the game) begins. */
     private fun TestScope.waitForResults() = advanceTimeBy(TURN_RESULTS_SECONDS * 1_000L + 1)
@@ -535,5 +543,119 @@ class TurnManagerTest {
         game.onStartGame(host.player)
         game.onLeave(ana.player)
         assertEquals(RoomPhase.GAME_OVER, host.last<ServerMessage.GameEnd>().room.phase)
+    }
+
+    // --- a dropped connection, and rejoin_room ---
+
+    @Test
+    fun `everyone's room_joined has their own token for rejoin_room`() = runTest {
+        game()
+        assertEquals(host.player.token, host.last<ServerMessage.RoomJoined>().token)
+        assertEquals(ana.player.token, ana.last<ServerMessage.RoomJoined>().token)
+        assertTrue(host.player.token != ana.player.token)
+    }
+
+    @Test
+    fun `a dropped guesser keeps their seat, and rejoining catches them up with the whole canvas`() = runTest {
+        val game = game()
+        game.onStartGame(host.player)
+        game.onStartDrawing(host.player)
+        game.onStroke(host.player, stroke(1), seq = 1)
+
+        game.onDisconnected(ana.player, link = 0)
+        game.onStroke(host.player, stroke(2), seq = 2) // ana misses this one
+        advanceTimeBy(5_000)
+        assertEquals(listOf("host", "ana"), host.last<ServerMessage.RoomUpdate>().room.players.map { it.name })
+
+        val newPhone = mutableListOf<ServerMessage>()
+        assertEquals(ana.player, game.onRejoin("ana", ana.player.token) { newPhone += it })
+        val joined = newPhone[0] as ServerMessage.RoomJoined
+        assertEquals(RoomPhase.DRAWING, joined.room.phase)
+        assertEquals("____", joined.word) // still hidden from a guesser
+        assertEquals(host.last<ServerMessage.TimeLeft>(), newPhone[1]) // where the countdown is now
+        assertEquals(ServerMessage.Canvas(listOf(stroke(1), stroke(2)), version = 2), newPhone[2])
+
+        game.onStroke(host.player, stroke(3), seq = 3)
+        assertEquals(ServerMessage.Stroke(stroke(3), version = 3), newPhone.last()) // on the new connection
+    }
+
+    @Test
+    fun `a rejoining drawer gets their ack, and actions they send again aren't applied twice`() = runTest {
+        val game = game()
+        game.onStartGame(host.player)
+        game.onStartDrawing(host.player)
+        game.onStroke(host.player, stroke(1), seq = 1)
+        game.onStroke(host.player, stroke(2), seq = 2)
+        game.onDisconnected(host.player, link = 0)
+
+        val newPhone = mutableListOf<ServerMessage>()
+        game.onRejoin("host", host.player.token) { newPhone += it }
+        assertEquals("barn", (newPhone[0] as ServerMessage.RoomJoined).word)
+        assertEquals(ServerMessage.Canvas(listOf(stroke(1), stroke(2)), version = 2, ack = 2), newPhone.last())
+
+        // The phone wasn't sure stroke 2 arrived, so it sends it again, then the next one.
+        game.onStroke(host.player, stroke(2), seq = 2)
+        game.onStroke(host.player, stroke(3), seq = 3)
+        assertEquals(listOf(1, 2, 3), ana.all<ServerMessage.Stroke>().map { it.part.strokeId })
+    }
+
+    @Test
+    fun `a wrong token can't take a seat, and neither can anyone once it has run out`() = runTest {
+        val game = game()
+        game.onStartGame(host.player)
+        game.onDisconnected(ana.player, link = 0)
+        assertEquals(null, game.onRejoin("ana", "guessed-token") {})
+
+        waitForSeatToRunOut()
+        assertEquals(listOf("host"), room.players.map { it.name })
+        assertEquals(null, game.onRejoin("ana", ana.player.token) {})
+    }
+
+    @Test
+    fun `a drop noticed after the player already rejoined doesn't send them away`() = runTest {
+        val game = game()
+        game.onStartGame(host.player)
+        game.onDisconnected(ana.player, link = 0)
+        game.onRejoin("ana", ana.player.token) {}
+
+        game.onDisconnected(ana.player, link = 0) // the old connection, noticed late
+        waitForSeatToRunOut()
+        assertEquals(listOf("host", "ana"), room.players.map { it.name })
+        assertTrue(!ana.player.isAway)
+    }
+
+    @Test
+    fun `a host who doesn't come back closes the room once their seat runs out, as leaving did`() = runTest {
+        val game = game()
+        val sam = Phone("sam")
+        game.join(sam.player)
+        game.onStartGame(host.player)
+        game.onStartDrawing(host.player)
+        game.onDisconnected(host.player, link = 0)
+        assertTrue(ana.all<ServerMessage.TurnEnd>().isEmpty()) // the turn goes on while they might come back
+
+        waitForSeatToRunOut()
+        // The host leaving closes the room, as before.
+        assertEquals(ServerMessage.RoomClosed(CloseReason.HOST_LEFT), ana.last<ServerMessage.RoomClosed>())
+        assertEquals(1, closedCalls)
+    }
+
+    @Test
+    fun `a drawer who doesn't come back ends their turn with no points, as leaving did`() = runTest {
+        val game = game()
+        val sam = Phone("sam")
+        game.join(sam.player)
+        game.onStartGame(host.player)
+        game.onChat(ana.player, "barn")
+        game.onStartDrawing(host.player)
+        game.onChat(ana.player, "barn")
+        game.onChat(sam.player, "barn")
+        waitForResults()
+        assertEquals("ana", ana.last<ServerMessage.TurnStart>().room.drawerId)
+
+        game.onDisconnected(ana.player, link = 0)
+        waitForSeatToRunOut()
+        assertEquals(emptyMap(), host.last<ServerMessage.TurnEnd>().turnScores)
+        assertEquals(listOf("host", "sam"), room.players.map { it.name })
     }
 }

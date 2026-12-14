@@ -14,7 +14,9 @@ import java.util.concurrent.ConcurrentHashMap
  * Every game on the server, and the one place that decides where each phone's message goes (#89):
  *
  *   create_room, join_room             → RoomRegistry → a new or existing room's TurnManager
- *   leave_room, a disconnect           → TurnManager.onLeave
+ *   rejoin_room                        → RoomRegistry → that room's TurnManager.onRejoin
+ *   leave_room                         → TurnManager.onLeave
+ *   a disconnect                       → TurnManager.onDisconnected (the seat is kept a while)
  *   everything else                    → this phone's room's TurnManager
  *   a game message before joining      → error not_in_room
  *
@@ -49,6 +51,9 @@ class GameServer(
         private var player: PlayerConnection? = null
         private var game: TurnManager? = null
 
+        /** Which of [player]'s connections this is (PlayerConnection.link), for onDisconnected. */
+        private var link = 0
+
         fun handle(message: ClientMessage) {
             // The room may have closed since this phone's last message (the host left).
             if (game?.isClosed == true) forgetRoom()
@@ -56,22 +61,36 @@ class GameServer(
             when (message) {
                 is ClientMessage.CreateRoom -> createRoom(message.name, message.avatar)
                 is ClientMessage.JoinRoom -> joinRoom(message.code, message.name, message.avatar)
+                is ClientMessage.RejoinRoom -> rejoinRoom(message.code, message.playerId, message.token)
                 ClientMessage.LeaveRoom -> leave()
                 else -> inRoom(message)
             }
         }
 
-        /** The phone disconnected: the same as leaving. */
-        fun disconnected() = leave()
+        /**
+         * The phone disconnected. Not the same as leaving: the player keeps their seat for
+         * RECONNECT_GRACE_SECONDS, in case the phone comes back with rejoin_room.
+         */
+        fun disconnected() {
+            val me = player ?: return
+            game?.onDisconnected(me, link)
+            log?.info("${me.name} lost their connection to room ${game?.room?.code}")
+            forgetRoom()
+        }
 
         private fun createRoom(name: String, avatar: Avatar) {
             leave()
             val me = newPlayer(name, avatar) ?: return
             val room = registry.create(me)
-            val created = TurnManager(room, words, scope, settings, timing, warn = { log?.warn(it) })
+            val created = TurnManager(
+                room, words, scope, settings, timing,
+                warn = { log?.warn(it) },
+                onClosed = { games.remove(room) },
+            )
             games[room] = created
             player = me
             game = created
+            link = me.link
             created.onCreated()
             log?.info("Room ${room.code} created by ${me.name}")
         }
@@ -86,12 +105,25 @@ class GameServer(
                 null -> {
                     player = me
                     game = joining
+                    link = me.link
                     log?.info("${me.name} joined room ${room.code}")
                 }
                 ErrorCode.ROOM_FULL -> error(ErrorCode.ROOM_FULL, "That room is full.")
                 ErrorCode.GAME_ALREADY_STARTED -> error(ErrorCode.GAME_ALREADY_STARTED, "That game has already started.")
                 else -> error(ErrorCode.ROOM_NOT_FOUND, "There's no room with the code $code.")
             }
+        }
+
+        /** A player whose connection dropped is back, on this connection. */
+        private fun rejoinRoom(code: String, playerId: String, token: String) {
+            leave()
+            val joining = registry.find(code.trim())?.let { games[it] }
+            val me = joining?.onRejoin(playerId, token, sendToPhone)
+                ?: return error(ErrorCode.ROOM_NOT_FOUND, "Your seat in room $code is gone.")
+            player = me
+            game = joining
+            link = me.link
+            log?.info("${me.name} rejoined room ${joining.room.code}")
         }
 
         /** Messages that only make sense inside a room. */
@@ -113,7 +145,7 @@ class GameServer(
                 ClientMessage.ReturnToLobby -> current.onReturnToLobby(me)
                 ClientMessage.SkipResults -> current.onSkipResults(me)
                 // Handled in handle(), before this.
-                is ClientMessage.CreateRoom, is ClientMessage.JoinRoom, ClientMessage.LeaveRoom -> Unit
+                is ClientMessage.CreateRoom, is ClientMessage.JoinRoom, is ClientMessage.RejoinRoom, ClientMessage.LeaveRoom -> Unit
             }
             if (current.isClosed) forgetRoom()
         }

@@ -108,8 +108,8 @@ class GameFlowTest {
     }
 
     @Test
-    fun `the host disconnecting closes the room for the guest`() = testApplication {
-        application { rootModule() }
+    fun `the host's connection dropping closes the room for the guest, once their seat runs out`() = testApplication {
+        fastGame() // the seat is kept for RECONNECT_GRACE_SECONDS: 3 s here
         val client = wsClient()
         val code = CompletableDeferred<String>()
         val guestJoined = CompletableDeferred<Unit>()
@@ -128,6 +128,29 @@ class GameFlowTest {
                 guestJoined.await()
             } // the host's connection closes here
             guest.await()
+        }
+    }
+
+    @Test
+    fun `a guest whose connection drops rejoins on a new one, with the same seat`() = testApplication {
+        fastGame()
+        val client = wsClient()
+        lateinit var code: String
+        lateinit var guest: ServerMessage.RoomJoined
+        client.webSocket("/ws") {
+            sendGame(ClientMessage.CreateRoom("Jorge", Avatar()))
+            code = next<ServerMessage.RoomJoined>().room.code
+            client.webSocket("/ws") {
+                sendGame(ClientMessage.JoinRoom(code, "Jerry", Avatar()))
+                guest = next<ServerMessage.RoomJoined>()
+            } // the guest's connection closes here
+            client.webSocket("/ws") {
+                sendGame(ClientMessage.RejoinRoom(code, guest.playerId, guest.token!!))
+                val back = next<ServerMessage.RoomJoined>()
+                assertEquals(guest.playerId, back.playerId)
+                assertEquals(listOf("Jorge", "Jerry"), back.room.players.map { it.name })
+                assertEquals(ServerMessage.Canvas(emptyList(), version = 0), next<ServerMessage.Canvas>())
+            }
         }
     }
 

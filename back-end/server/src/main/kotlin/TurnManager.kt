@@ -5,6 +5,7 @@ import it.inkorporate.protocol.ErrorCode
 import it.inkorporate.protocol.MAX_CHAT_LENGTH
 import it.inkorporate.protocol.MIN_PLAYERS_TO_START
 import it.inkorporate.protocol.Player
+import it.inkorporate.protocol.RECONNECT_GRACE_SECONDS
 import it.inkorporate.protocol.Room
 import it.inkorporate.protocol.RoomPhase
 import it.inkorporate.protocol.RoomSettings
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 data class TurnTiming(
     val secondsToStart: Int = SECONDS_TO_START,
     val resultsSeconds: Int = TURN_RESULTS_SECONDS,
+    val reconnectGraceSeconds: Int = RECONNECT_GRACE_SECONDS,
     val millisPerSecond: Long = 1_000,
 )
 
@@ -39,6 +41,9 @@ data class TurnTiming(
  * - scope: where the timers run. The server passes its own; tests pass a test scope.
  * - now: the clock, in milliseconds, for scoring how fast each guess was.
  * - warn: where warnings go. The server passes its log; tests pass a list.
+ * - onClosed: runs once when the room closes, so the server can forget this game. A room
+ *   can now close with nobody's message to notice it: when the host's seat runs out after
+ *   their connection dropped.
  */
 class TurnManager(
     val room: GameRoom,
@@ -48,6 +53,7 @@ class TurnManager(
     private val timing: TurnTiming = TurnTiming(),
     private val now: () -> Long = System::currentTimeMillis,
     private val warn: (String) -> Unit = {},
+    private val onClosed: () -> Unit = {},
 ) {
     private var phase = RoomPhase.LOBBY
     private var round = 0
@@ -102,7 +108,7 @@ class TurnManager(
     /** The host just created the room: tell them they're in. */
     @Synchronized
     fun onCreated() {
-        room.host.send(ServerMessage.RoomJoined(room.host.id, protocolRoom()))
+        room.host.send(ServerMessage.RoomJoined(room.host.id, protocolRoom(), room.host.token))
     }
 
     /** [player] wants in. Returns why not, or null once they're in and everyone has been told. */
@@ -112,7 +118,7 @@ class TurnManager(
         if (phase != RoomPhase.LOBBY) return ErrorCode.GAME_ALREADY_STARTED
         // Rooms only close under this lock, so the room is still open here. false means it's full.
         if (!room.addPlayer(player)) return ErrorCode.ROOM_FULL
-        player.send(ServerMessage.RoomJoined(player.id, protocolRoom()))
+        player.send(ServerMessage.RoomJoined(player.id, protocolRoom(), player.token))
         broadcast(ServerMessage.RoomUpdate(protocolRoom()), except = player)
         return null
     }
@@ -133,6 +139,56 @@ class TurnManager(
             phase == RoomPhase.DRAWING && everyoneHasGuessed() -> endTurn()
             else -> broadcast(ServerMessage.RoomUpdate(protocolRoom()))
         }
+    }
+
+    /**
+     * [player]'s connection number [link] dropped. Leaving on purpose is leave_room; this is
+     * a lost connection, so they keep their seat, score and turn for RECONNECT_GRACE_SECONDS
+     * in case the phone comes back with rejoin_room. After that, it's the same as leaving.
+     * The game carries on meanwhile: their turn's timer keeps running.
+     */
+    @Synchronized
+    fun onDisconnected(player: PlayerConnection, link: Int) {
+        // Already gone, or already back on a newer connection (this drop was noticed late).
+        if (isClosed || player !in room.players || player.link != link) return
+        player.goAway()
+        scope.launch {
+            delay(timing.reconnectGraceSeconds * timing.millisPerSecond)
+            seatRunsOut(player, link)
+        }
+    }
+
+    /** The grace period after [player]'s drop on [link] is over. If they haven't come back, they've left. */
+    @Synchronized
+    private fun seatRunsOut(player: PlayerConnection, link: Int) {
+        if (player.isAway && player.link == link) onLeave(player)
+    }
+
+    /**
+     * rejoin_room: the player with this id and token is back, on the connection [send]
+     * writes to. Catches them up: room_joined (with the word they may see), time_left if
+     * something is counting down, and the whole canvas (with ack, if they're drawing, so
+     * their phone knows which of its drawing actions to send again).
+     * Returns the player, or null if there's no such seat (wrong token, or it ran out).
+     */
+    @Synchronized
+    fun onRejoin(playerId: String, token: String, send: (ServerMessage) -> Unit): PlayerConnection? {
+        if (isClosed) return null
+        val player = room.players.firstOrNull { it.id == playerId && it.token == token } ?: return null
+        player.reconnect(send)
+        player.send(ServerMessage.RoomJoined(player.id, protocolRoom(), player.token, wordFor(player)))
+        if (phase == RoomPhase.GETTING_READY || phase == RoomPhase.DRAWING || phase == RoomPhase.TURN_OVER) {
+            player.send(ServerMessage.TimeLeft(secondsLeft))
+        }
+        player.send(ServerMessage.Canvas(canvas.snapshot(), canvas.version, ack = if (player === drawer) drawerSeq else null))
+        return player
+    }
+
+    /** The word as [player] may see it right now, or null outside a turn. */
+    private fun wordFor(player: PlayerConnection): String? = when (phase) {
+        RoomPhase.GETTING_READY, RoomPhase.DRAWING -> if (player === drawer) word else hiddenWord(word)
+        RoomPhase.TURN_OVER -> word // revealed to everyone by turn_end
+        RoomPhase.LOBBY, RoomPhase.GAME_OVER -> null
     }
 
     /** Host only: close the room for everyone. */
@@ -329,6 +385,7 @@ class TurnManager(
         // Removing the host closes Gabriel's GameRoom, which takes it out of the registry.
         // If the host already left, the room closed then.
         room.removePlayer(room.host)
+        onClosed()
     }
 
     // --- Countdowns ---
