@@ -178,6 +178,36 @@ class GameSessionTest {
     }
 
     @Test
+    fun rejoiningInTheSameTurnKeepsTheDrawersUnsentActions() {
+        val before = GameSession(myPlayerId = "p1", room = drawing, token = "secret", chat = listOf(ChatEntry("p2", "box?")))
+            .apply(ServerMessage.Stroke(part(1), version = 1, ack = 1))
+            .withMyActions(listOf(DrawingAction.AddPart(2, part(2))))
+        val back = before.after(
+            ServerMessage.RoomJoined("p1", drawing, token = "secret", word = "barn"),
+            ServerMessage.Canvas(listOf(part(1)), version = 1, ack = 1),
+        )
+        assertEquals(listOf(DrawingAction.AddPart(2, part(2))), back.myActions) // still to send
+        assertEquals(listOf(1, 2), back.strokes.map { it.strokeId })
+        assertEquals("barn", back.word)
+        assertEquals(before.chat, back.chat)
+    }
+
+    @Test
+    fun rejoiningIntoANewTurnStartsItFresh() {
+        val before = GameSession(myPlayerId = "p1", room = drawing, token = "secret")
+            .withMyActions(listOf(DrawingAction.AddPart(1, part(1))))
+        val nextTurn = gettingReady.copy(drawerId = "p2")
+        val back = before.after(
+            ServerMessage.RoomJoined("p1", nextTurn, token = "secret", word = "_____"),
+            ServerMessage.Canvas(emptyList(), version = 0),
+        )
+        assertTrue(back.myActions.isEmpty())
+        assertTrue(back.strokes.isEmpty())
+        assertEquals("_____", back.word)
+        assertEquals("secret", back.token)
+    }
+
+    @Test
     fun aCorrectGuessIsANoteInTheChat() {
         val session = GameSession(room = drawing).apply(ServerMessage.CorrectGuess("p2"))
         assertEquals(listOf(ChatEntry(null, "Jerry guessed it!")), session.chat)

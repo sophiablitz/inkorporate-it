@@ -146,6 +146,9 @@ class StubServerSocket(
             // Like the real server: the host, while the results show, drops them to 1 second.
             ClientMessage.SkipResults -> if (room?.phase == RoomPhase.TURN_OVER && room?.hostId == ME) hurryTimer()
 
+            // The stub lives inside the app, so its "connection" never drops and nobody rejoins.
+            is ClientMessage.RejoinRoom -> Unit
+
             ClientMessage.LeaveRoom -> closeRoom(CloseReason.HOST_LEFT)
             ClientMessage.CloseRoom -> closeRoom(CloseReason.HOST_CLOSED)
 

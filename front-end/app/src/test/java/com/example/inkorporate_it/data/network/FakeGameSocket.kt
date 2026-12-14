@@ -29,9 +29,18 @@ class FakeGameSocket : GameSocket {
     var connectCalls = 0
         private set
 
+    /** How many of the next connect() calls fail at once, like with no network. */
+    var connectsToFail = 0
+
     override fun connect() {
         connectCalls++
-        status.value = ConnectionStatus.Connected
+        status.value = ConnectionStatus.Connecting
+        if (connectsToFail > 0) {
+            connectsToFail--
+            status.value = ConnectionStatus.Disconnected
+        } else {
+            status.value = ConnectionStatus.Connected
+        }
     }
 
     override suspend fun send(message: ClientMessage): Boolean {
