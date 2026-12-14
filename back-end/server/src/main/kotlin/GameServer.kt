@@ -73,8 +73,9 @@ class GameServer(
          */
         fun disconnected() {
             val me = player ?: return
-            game?.onDisconnected(me, link)
-            log?.info("${me.name} lost their connection to room ${game?.room?.code}")
+            if (game?.onDisconnected(me, link) == true) {
+                log?.info("${me.name} lost their connection to room ${game?.room?.code}")
+            }
             forgetRoom()
         }
 

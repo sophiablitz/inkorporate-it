@@ -146,16 +146,18 @@ class TurnManager(
      * a lost connection, so they keep their seat, score and turn for RECONNECT_GRACE_SECONDS
      * in case the phone comes back with rejoin_room. After that, it's the same as leaving.
      * The game carries on meanwhile: their turn's timer keeps running.
+     * Returns false if this changed nothing: they had already left, or are already back on
+     * a newer connection (the server noticed this one's drop after they rejoined).
      */
     @Synchronized
-    fun onDisconnected(player: PlayerConnection, link: Int) {
-        // Already gone, or already back on a newer connection (this drop was noticed late).
-        if (isClosed || player !in room.players || player.link != link) return
+    fun onDisconnected(player: PlayerConnection, link: Int): Boolean {
+        if (isClosed || player !in room.players || player.link != link) return false
         player.goAway()
         scope.launch {
             delay(timing.reconnectGraceSeconds * timing.millisPerSecond)
             seatRunsOut(player, link)
         }
+        return true
     }
 
     /** The grace period after [player]'s drop on [link] is over. If they haven't come back, they've left. */

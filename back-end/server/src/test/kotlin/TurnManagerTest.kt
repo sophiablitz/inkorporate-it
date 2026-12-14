@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -618,10 +619,10 @@ class TurnManagerTest {
         game.onDisconnected(ana.player, link = 0)
         game.onRejoin("ana", ana.player.token) {}
 
-        game.onDisconnected(ana.player, link = 0) // the old connection, noticed late
+        assertFalse(game.onDisconnected(ana.player, link = 0)) // the old connection, noticed late
         waitForSeatToRunOut()
         assertEquals(listOf("host", "ana"), room.players.map { it.name })
-        assertTrue(!ana.player.isAway)
+        assertFalse(ana.player.isAway)
     }
 
     @Test
