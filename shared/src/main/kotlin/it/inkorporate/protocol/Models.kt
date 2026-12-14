@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /*
- * inkorporate.it protocol v1: the shared objects that messages carry (players, rooms,
+ * inkorporate.it protocol v2: the shared objects that messages carry (players, rooms,
  * strokes, error codes).
  * The messages themselves are in Protocol.kt.
  *
@@ -100,7 +100,10 @@ data class Point(val x: Float, val y: Float)
  *
  * strokeId is picked by the drawer's phone, counting up from 1 each turn. Only the
  * drawer draws, and the canvas is emptied at the start of each turn, so the ids can't
- * clash.
+ * clash. An id is never used twice in a turn, even after an undo or a clear: the server
+ * refuses a new stroke whose id isn't above every id it has seen this turn. (Before v2 the
+ * app reused the undone stroke's id, and if that undo was lost, the server refused the new
+ * stroke while the drawer still saw it.)
  */
 @Serializable
 data class StrokePart(
