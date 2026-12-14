@@ -90,6 +90,16 @@ sealed class ClientMessage {
     @Serializable @SerialName("join_room")
     data class JoinRoom(val code: String, val name: String, val avatar: Avatar) : ClientMessage()
 
+    /**
+     * Back in after a dropped connection: the room's code, and this player's id and token
+     * from room_joined. Works for RECONNECT_GRACE_SECONDS after the connection dropped; the
+     * player keeps their seat, score and turn until then. Answer: room_joined (with the word
+     * as this player may see it), time_left if something is counting down, then the whole
+     * canvas. Or error room_not_found if the seat is gone.
+     */
+    @Serializable @SerialName("rejoin_room")
+    data class RejoinRoom(val code: String, val playerId: String, val token: String) : ClientMessage()
+
     /** This player leaves. If the host leaves, the room closes for everyone. */
     @Serializable @SerialName("leave_room")
     data object LeaveRoom : ClientMessage()
@@ -160,9 +170,18 @@ sealed class ClientMessage {
 @Serializable
 sealed class ServerMessage {
 
-    /** To the joiner only, after create_room or join_room works. playerId is "you". */
+    /**
+     * To the joiner only, after create_room, join_room or rejoin_room works. playerId is
+     * "you". token is this player's secret for rejoin_room: keep it, and never show it.
+     * word is only set on a rejoin during a turn: the word as this player may see it.
+     */
     @Serializable @SerialName("room_joined")
-    data class RoomJoined(val playerId: String, val room: Room) : ServerMessage()
+    data class RoomJoined(
+        val playerId: String,
+        val room: Room,
+        val token: String? = null,
+        val word: String? = null,
+    ) : ServerMessage()
 
     /** To everyone, whenever players, scores, the phase or who has guessed change. */
     @Serializable @SerialName("room_update")
