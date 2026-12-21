@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /*
- * inkorporate.it message protocol v1: every game message the phones and the server
+ * inkorporate.it message protocol v2: every game message the phones and the server
  * send each other.
  *
  * Each message is one JSON object with a "type" field, whose value comes from
@@ -28,11 +28,27 @@ import kotlinx.serialization.json.Json
  *  2. The drawer sends start_drawing, or SECONDS_TO_START pass.
  *  3. room_update (phase drawing) to everyone. time_left once a second (it also
  *     counts down steps 1 and 7).
- *  4. The drawer sends stroke / undo / clear_canvas, relayed to everyone else.
+ *  4. The drawer sends stroke / undo / clear_canvas. The server changes its copy of the
+ *     canvas and sends each change to everyone, the drawer included (see "The canvas").
  *  5. Guessers send chat: wrong guesses come back as chat, right ones as correct_guess.
  *  6. Time runs out, everyone guessed, or the drawer left: turn_end to everyone.
  *  7. After TURN_RESULTS_SECONDS: the next turn, or game_end after the last turn of
  *     the last round.
+ *
+ * The canvas (protocol v2). In real games strokes went missing, and after an undo the
+ * phones could show different drawings, with no way to put them right. So the server's
+ * copy of the turn's canvas is now the true one, and every phone follows it:
+ *  - The drawer numbers each drawing action (stroke part, undo, clear) with seq: 1, 2, 3...
+ *    counting from 1 each turn.
+ *  - Each change the server accepts gets the next canvas version (1, 2, 3... from 0 at
+ *    turn_start), and goes to everyone as stroke, stroke_removed or canvas_cleared.
+ *  - A phone that gets a version that isn't its last one + 1 missed something. It sends
+ *    sync_canvas, and the server answers with the whole canvas.
+ *  - The drawer's copies also carry ack: the last seq the server has dealt with. The
+ *    drawer shows its own actions straight away, and keeps the ones above ack on top of
+ *    the server's canvas until they come back. If the server refuses one (the drawing
+ *    hasn't started, the canvas is full...), it sends the drawer the whole canvas with
+ *    that ack, so the refused action disappears from the drawer's screen too.
  */
 
 /**
@@ -90,17 +106,32 @@ sealed class ClientMessage {
     @Serializable @SerialName("start_drawing")
     data object StartDrawing : ClientMessage()
 
-    /** Drawer only, while drawing: part of a stroke. See StrokePart. */
+    /**
+     * Drawer only, while drawing: part of a stroke. See StrokePart.
+     * seq numbers the drawer's drawing actions (see "The canvas" at the top). Answer: stroke
+     * to everyone, or the whole canvas to the drawer if the server refused it.
+     */
     @Serializable @SerialName("stroke")
-    data class Stroke(val part: StrokePart) : ClientMessage()
+    data class Stroke(val part: StrokePart, val seq: Int) : ClientMessage()
 
-    /** Drawer only: remove the newest stroke. */
+    /**
+     * Drawer only: remove the stroke with this id, the newest on the drawer's screen.
+     * Naming the stroke, not "the newest", means an undo can never take away a different
+     * stroke on the server than on the drawer's phone. Answer: stroke_removed to everyone.
+     */
     @Serializable @SerialName("undo")
-    data object Undo : ClientMessage()
+    data class Undo(val strokeId: Int, val seq: Int) : ClientMessage()
 
-    /** Drawer only: clear the canvas for everyone. */
+    /** Drawer only: clear the canvas for everyone. Answer: canvas_cleared to everyone. */
     @Serializable @SerialName("clear_canvas")
-    data object ClearCanvas : ClientMessage()
+    data class ClearCanvas(val seq: Int) : ClientMessage()
+
+    /**
+     * Anyone, any time: "send me the whole canvas". A phone sends it when a canvas
+     * message's version shows it missed one. Answer: canvas.
+     */
+    @Serializable @SerialName("sync_canvas")
+    data object SyncCanvas : ClientMessage()
 
     /**
      * A chat message. This is also how guessing works: the server checks it against the word.
@@ -158,17 +189,31 @@ sealed class ServerMessage {
     @Serializable @SerialName("time_left")
     data class TimeLeft(val seconds: Int) : ServerMessage()
 
-    /** The drawer's stroke part, to everyone except the drawer. */
+    /*
+     * The canvas messages. Each one goes to everyone, the drawer included, and says which
+     * canvas version it makes. ack is only on the drawer's copy (null for everyone else):
+     * the last seq of theirs the server has dealt with. See "The canvas" at the top.
+     */
+
+    /** The server added this stroke part to its canvas. */
     @Serializable @SerialName("stroke")
-    data class Stroke(val part: StrokePart) : ServerMessage()
+    data class Stroke(val part: StrokePart, val version: Int, val ack: Int? = null) : ServerMessage()
 
-    /** The drawer removed their newest stroke. To everyone except the drawer. */
-    @Serializable @SerialName("undo")
-    data object Undo : ServerMessage()
+    /** The drawer undid this stroke. */
+    @Serializable @SerialName("stroke_removed")
+    data class StrokeRemoved(val strokeId: Int, val version: Int, val ack: Int? = null) : ServerMessage()
 
-    /** The drawer cleared the canvas. To everyone except the drawer. */
-    @Serializable @SerialName("clear_canvas")
-    data object ClearCanvas : ServerMessage()
+    /** The drawer cleared the canvas. */
+    @Serializable @SerialName("canvas_cleared")
+    data class CanvasCleared(val version: Int, val ack: Int? = null) : ServerMessage()
+
+    /**
+     * The whole canvas, oldest stroke first. To one phone: after sync_canvas, or to the
+     * drawer when the server refused one of their drawing actions. Replaces whatever the
+     * phone had.
+     */
+    @Serializable @SerialName("canvas")
+    data class Canvas(val strokes: List<StrokePart>, val version: Int, val ack: Int? = null) : ServerMessage()
 
     /** To everyone: a chat message or wrong guess. A correct guess is NEVER sent as chat. */
     @Serializable @SerialName("chat")

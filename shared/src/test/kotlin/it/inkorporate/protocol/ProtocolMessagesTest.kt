@@ -32,8 +32,27 @@ class ProtocolMessagesTest {
     @Test
     fun `a stroke part carries its id and whether it's the last part`() {
         assertEquals(
-            """{"type":"stroke","part":{"strokeId":1,"points":[{"x":0.1,"y":0.9}],"color":"#000000","width":8.0,"done":true}}""",
-            encodeClient(ClientMessage.Stroke(part)),
+            """{"type":"stroke","part":{"strokeId":1,"points":[{"x":0.1,"y":0.9}],"color":"#000000","width":8.0,"done":true},"seq":1}""",
+            encodeClient(ClientMessage.Stroke(part, seq = 1)),
+        )
+    }
+
+    @Test
+    fun `undo names the stroke it removes, and every drawing action has its seq`() {
+        assertEquals("""{"type":"undo","strokeId":4,"seq":7}""", encodeClient(ClientMessage.Undo(strokeId = 4, seq = 7)))
+        assertEquals("""{"type":"clear_canvas","seq":8}""", encodeClient(ClientMessage.ClearCanvas(seq = 8)))
+    }
+
+    @Test
+    fun `canvas messages carry their version, and ack only on the drawer's copy`() {
+        // explicitNulls = false: a guesser's copy has no ack field at all.
+        assertEquals(
+            """{"type":"stroke_removed","strokeId":4,"version":9}""",
+            encodeServer(ServerMessage.StrokeRemoved(strokeId = 4, version = 9)),
+        )
+        assertEquals(
+            """{"type":"canvas_cleared","version":10,"ack":8}""",
+            encodeServer(ServerMessage.CanvasCleared(version = 10, ack = 8)),
         )
     }
 
@@ -70,9 +89,10 @@ class ProtocolMessagesTest {
             ClientMessage.CloseRoom,
             ClientMessage.StartGame,
             ClientMessage.StartDrawing,
-            ClientMessage.Stroke(part),
-            ClientMessage.Undo,
-            ClientMessage.ClearCanvas,
+            ClientMessage.Stroke(part, seq = 1),
+            ClientMessage.Undo(strokeId = 1, seq = 2),
+            ClientMessage.ClearCanvas(seq = 3),
+            ClientMessage.SyncCanvas,
             ClientMessage.Chat("barn"),
             ClientMessage.ReturnToLobby,
             ClientMessage.SkipResults,
@@ -87,9 +107,11 @@ class ProtocolMessagesTest {
             ServerMessage.RoomUpdate(room),
             ServerMessage.TurnStart(room, "____"),
             ServerMessage.TimeLeft(12),
-            ServerMessage.Stroke(part),
-            ServerMessage.Undo,
-            ServerMessage.ClearCanvas,
+            ServerMessage.Stroke(part, version = 1),
+            ServerMessage.Stroke(part, version = 1, ack = 1),
+            ServerMessage.StrokeRemoved(strokeId = 1, version = 2),
+            ServerMessage.CanvasCleared(version = 3, ack = 3),
+            ServerMessage.Canvas(listOf(part), version = 4, ack = 5),
             ServerMessage.Chat("p1", "hi"),
             ServerMessage.CorrectGuess("p1"),
             ServerMessage.TurnEnd("barn", mapOf("p1" to 100), room),

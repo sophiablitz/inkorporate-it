@@ -79,6 +79,7 @@ class GameClientTest {
         val parts = socket.sent.filterIsInstance<ClientMessage.Stroke>().map { it.part }
         assertEquals(listOf(MAX_POINTS_PER_PART, MAX_POINTS_PER_PART, 50), parts.map { it.points.size })
         assertEquals(listOf(1, 1, 1), parts.map { it.strokeId })             // one stroke
+        assertEquals(listOf(1, 2, 3), socket.sent.map { (it as ClientMessage.Stroke).seq }) // each part its own action
         assertEquals(listOf(false, false, true), parts.map { it.done })      // only the last part ends it
         assertEquals(points, parts.flatMap { it.points })                    // nothing lost or reordered
         assertEquals(points, client.state.value.strokes.single().points)     // and one stroke on this phone
@@ -99,7 +100,7 @@ class GameClientTest {
         joinAll(stroke, undo)
 
         assertEquals(3, socket.sent.size) // two parts, then the undo
-        assertEquals(ClientMessage.Undo, socket.sent.last())
+        assertEquals(ClientMessage.Undo(strokeId = 1, seq = 3), socket.sent.last())
     }
 
     @Test
@@ -115,9 +116,38 @@ class GameClientTest {
         client.sendStroke(listOf(Point(0.6f, 0.6f)), "#000000", 8f)
         client.undo()
         assertEquals(1, client.state.value.strokes.size)
+        assertEquals(ClientMessage.Undo(strokeId = 2, seq = 3), socket.sent.last())
         client.clearCanvas()
         assertTrue(client.state.value.strokes.isEmpty())
-        assertEquals(ClientMessage.ClearCanvas, socket.sent.last())
+        assertEquals(ClientMessage.ClearCanvas(seq = 4), socket.sent.last())
+    }
+
+    @Test
+    fun undoOnAnEmptyCanvasSendsNothing() = runBlocking {
+        client.undo()
+        assertTrue(socket.sent.isEmpty())
+    }
+
+    @Test
+    fun theServersCopyOfTheDrawersStrokeSettlesIt() = runBlocking {
+        client.sendStroke(listOf(Point(0.5f, 0.5f)), "#000000", 8f)
+        val sent = socket.sent.single() as ClientMessage.Stroke
+        socket.serverSends(ServerMessage.Stroke(sent.part, version = 1, ack = sent.seq))
+
+        assertTrue(client.state.value.myActions.isEmpty())
+        assertEquals(listOf(sent.part), client.state.value.strokes) // once, not twice
+    }
+
+    @Test
+    fun aMissedCanvasVersionAsksForTheWholeCanvasOnce() = runBlocking {
+        socket.serverSends(ServerMessage.RoomJoined("p2", drawing))
+        socket.connect()
+        socket.serverSends(ServerMessage.CanvasCleared(version = 2)) // version 1 was lost
+        socket.serverSends(ServerMessage.CanvasCleared(version = 3))
+        assertEquals(listOf(ClientMessage.SyncCanvas), socket.sent)
+
+        socket.serverSends(ServerMessage.Canvas(emptyList(), version = 3))
+        assertTrue(!client.state.value.waitingForCanvas)
     }
 
     @Test

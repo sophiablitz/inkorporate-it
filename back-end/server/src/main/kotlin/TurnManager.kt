@@ -70,6 +70,13 @@ class TurnManager(
     /** So a phone that keeps sending bad strokes only adds one warning to the log each turn. */
     private var warnedAboutStroke = false
 
+    /**
+     * The last seq of the drawer's that the server has dealt with this turn, accepted or
+     * refused. It goes back to the drawer as ack (protocol v2, "The canvas" in Protocol.kt),
+     * so their phone knows which of its own actions are settled.
+     */
+    private var drawerSeq = 0
+
     /** The running countdown (getting ready, drawing, or results), so a new step can cancel it. */
     private var timer: Job? = null
 
@@ -183,35 +190,48 @@ class TurnManager(
         round = 0
         drawer = null
         guessing.startTurn() // so the lobby doesn't show who guessed in the last turn
+        canvas.reset()       // and sync_canvas in the lobby doesn't send the last game's drawing
         broadcast(ServerMessage.RoomUpdate(protocolRoom()))
     }
 
     // --- During a turn ---
 
-    /** Drawer only, while drawing: keep the part and pass it to everyone else. */
+    /** Drawer only, while drawing: add the part to the canvas, and send it to everyone. */
     @Synchronized
-    fun onStroke(by: PlayerConnection, part: StrokePart) {
-        if (!isDrawingBy(by)) return
-        if (canvas.addPart(part)) {
-            broadcast(ServerMessage.Stroke(part), except = by)
-        } else if (!warnedAboutStroke) {
+    fun onStroke(by: PlayerConnection, part: StrokePart, seq: Int) {
+        val outcome = onDrawingAction(by, seq, change = { canvas.addPart(part) }) { version, ack ->
+            ServerMessage.Stroke(part, version, ack)
+        }
+        if (outcome == DrawingOutcome.REFUSED && phase == RoomPhase.DRAWING && !warnedAboutStroke) {
             // The app splits long strokes, so this means either a bug or a full canvas (Sam's review of #249).
             warnedAboutStroke = true
             warn("Room ${room.code}: refused stroke ${part.strokeId} from player ${by.id} (${part.points.size} points)")
         }
     }
 
+    /** Drawer only, while drawing: remove the stroke they named. */
     @Synchronized
-    fun onUndo(by: PlayerConnection) {
-        if (!isDrawingBy(by)) return
-        if (canvas.undo()) broadcast(ServerMessage.Undo, except = by)
+    fun onUndo(by: PlayerConnection, strokeId: Int, seq: Int) {
+        onDrawingAction(by, seq, change = { canvas.remove(strokeId) }) { version, ack ->
+            ServerMessage.StrokeRemoved(strokeId, version, ack)
+        }
     }
 
+    /** Drawer only, while drawing: empty the canvas. */
     @Synchronized
-    fun onClearCanvas(by: PlayerConnection) {
-        if (!isDrawingBy(by)) return
-        canvas.reset()
-        broadcast(ServerMessage.ClearCanvas, except = by)
+    fun onClearCanvas(by: PlayerConnection, seq: Int) {
+        onDrawingAction(by, seq, change = { canvas.clear(); true }) { version, ack ->
+            ServerMessage.CanvasCleared(version, ack)
+        }
+    }
+
+    /**
+     * Anyone, any time: send them the whole canvas. Their phone missed a change (a canvas
+     * version it didn't expect). The drawer's copy carries ack, like every canvas message.
+     */
+    @Synchronized
+    fun onSyncCanvas(by: PlayerConnection) {
+        by.send(ServerMessage.Canvas(canvas.snapshot(), canvas.version, ack = if (by === drawer) drawerSeq else null))
     }
 
     /**
@@ -258,6 +278,7 @@ class TurnManager(
         word = pickWord()
         guessing.startTurn()
         canvas.reset()
+        drawerSeq = 0
         warnedAboutStroke = false
         phase = RoomPhase.GETTING_READY
 
@@ -349,13 +370,38 @@ class TurnManager(
     /** True from the first turn until the final scores. */
     private val isPlaying: Boolean get() = phase != RoomPhase.LOBBY && phase != RoomPhase.GAME_OVER
 
-    private fun isDrawingBy(by: PlayerConnection): Boolean {
+    /**
+     * One of the drawer's drawing actions, numbered [seq]. [change] tries it on the canvas.
+     * - Not the drawer: error not_drawer, as before v2.
+     * - A seq already dealt with: skipped. Only a phone resending after a reconnect does that.
+     * - Accepted: everyone gets [message] with the new canvas version, the drawer's copy with ack.
+     * - Refused (the drawing hasn't started or is over, the canvas is full, the stroke isn't
+     *   there...): only the drawer hears about it. They get the whole canvas with this ack,
+     *   so the action they already show disappears from their screen too. Before v2 the
+     *   drawer kept refused strokes, and every undo after that removed a different stroke
+     *   on their phone than on everyone else's.
+     */
+    private fun onDrawingAction(
+        by: PlayerConnection,
+        seq: Int,
+        change: () -> Boolean,
+        message: (version: Int, ack: Int?) -> ServerMessage,
+    ): DrawingOutcome {
         if (by !== drawer) {
             fail(by, ErrorCode.NOT_DRAWER, "Only the drawer can draw.")
-            return false
+            return DrawingOutcome.SKIPPED
         }
-        return phase == RoomPhase.DRAWING
+        if (seq <= drawerSeq) return DrawingOutcome.SKIPPED
+        drawerSeq = seq
+        if (phase == RoomPhase.DRAWING && change()) {
+            room.players.forEach { it.send(message(canvas.version, if (it === by) seq else null)) }
+            return DrawingOutcome.ACCEPTED
+        }
+        by.send(ServerMessage.Canvas(canvas.snapshot(), canvas.version, ack = seq))
+        return DrawingOutcome.REFUSED
     }
+
+    private enum class DrawingOutcome { ACCEPTED, REFUSED, SKIPPED }
 
     private fun everyoneHasGuessed(): Boolean =
         room.players.all { it === drawer || guessing.hasGuessed(it.id) }

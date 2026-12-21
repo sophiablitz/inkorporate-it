@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,6 +45,15 @@ fun DrawingScreen(
     // already has, so after a rotation the drawing is still there and Undo and Clear still work.
     val drawingState = rememberSaveable(saver = DrawingState.saver(state.strokes)) {
         DrawingState(initialStrokes = state.strokes)
+    }
+    // The canvas shows the game's strokes: the server's canvas plus the drawer's own strokes,
+    // undos and clears still on their way (GameSession.strokes). The canvas adds each finished
+    // stroke and does Undo and Clear on its own list first, so nothing waits; this then puts
+    // the game's list back, so the drawer always sees what everyone else will see.
+    // Replace rather than add, like GuessingScreen.
+    LaunchedEffect(state.strokes) {
+        drawingState.strokes.clear()
+        drawingState.strokes.addAll(state.strokes)
     }
 
     // State flag controlling the 5-second turn intro overlay ("Your word to draw is...")

@@ -77,6 +77,13 @@ class StubServerSocket(
 
     private var room: Room? = null
 
+    /** This turn's canvas and its version, like the real server's (protocol v2). Reset each turn. */
+    private var canvas: List<StrokePart> = emptyList()
+    private var canvasVersion = 0
+
+    /** Your last drawing action's seq this turn: the ack. */
+    private var mySeq = 0
+
     /** Everything timed that belongs to the current step (timer, bot guesses), so a new step can cancel it all. */
     private val timers = mutableListOf<Job>()
 
@@ -142,8 +149,21 @@ class StubServerSocket(
             ClientMessage.LeaveRoom -> closeRoom(CloseReason.HOST_LEFT)
             ClientMessage.CloseRoom -> closeRoom(CloseReason.HOST_CLOSED)
 
-            // The server never sends the drawer's own strokes back, so neither does the stub.
-            is ClientMessage.Stroke, ClientMessage.Undo, ClientMessage.ClearCanvas -> Unit
+            // Like the real server (protocol v2): each drawing action from you, the drawer, goes
+            // to "everyone" (here, just you) with the canvas version and your seq as the ack.
+            is ClientMessage.Stroke -> draw(message.seq) {
+                canvas = canvas.withPart(message.part)
+                ServerMessage.Stroke(message.part, ++canvasVersion, message.seq)
+            }
+            is ClientMessage.Undo -> draw(message.seq) {
+                canvas = canvas.without(message.strokeId)
+                ServerMessage.StrokeRemoved(message.strokeId, ++canvasVersion, message.seq)
+            }
+            is ClientMessage.ClearCanvas -> draw(message.seq) {
+                canvas = emptyList()
+                ServerMessage.CanvasCleared(++canvasVersion, message.seq)
+            }
+            ClientMessage.SyncCanvas -> reply(ServerMessage.Canvas(canvas, canvasVersion, ack = mySeq.takeIf { room?.drawerId == ME }))
         }
     }
 
@@ -162,9 +182,23 @@ class StubServerSocket(
         settings = settings,
     )
 
+    /**
+     * One of your drawing actions. Done while you draw; otherwise refused, like the real
+     * server does: you get the whole canvas back, with your seq as the ack, so it disappears.
+     * Simpler than the server: no limits, and it trusts your stroke ids.
+     */
+    private fun draw(seq: Int, change: () -> ServerMessage) {
+        mySeq = seq
+        val drawing = room?.phase == RoomPhase.DRAWING && room?.drawerId == ME
+        reply(if (drawing) change() else ServerMessage.Canvas(canvas, canvasVersion, ack = seq))
+    }
+
     /** The next drawer in join order. After everyone has drawn, the next round, or the end. */
     private fun nextTurn() {
         cancelTimers()
+        canvas = emptyList()
+        canvasVersion = 0
+        mySeq = 0
         val current = room ?: return
         val drawerIndex = current.players.indexOfFirst { it.playerId == current.drawerId }
         val nextIndex = drawerIndex + 1 // -1 + 1 = the first player, for the first turn
@@ -192,7 +226,10 @@ class StubServerSocket(
             settings.turnSeconds,
             eachSecond = { secondsLeft ->
                 val stroke = HOUSE.getOrNull(settings.turnSeconds - 1 - secondsLeft)
-                if (botDraws && stroke != null) reply(ServerMessage.Stroke(stroke))
+                if (botDraws && stroke != null) {
+                    canvas = canvas.withPart(stroke)
+                    reply(ServerMessage.Stroke(stroke, ++canvasVersion))
+                }
             },
         ) { endTurn() }
         // Each bot that isn't drawing sends a wrong guess or two, then guesses right a
