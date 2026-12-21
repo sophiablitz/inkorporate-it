@@ -17,6 +17,8 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -148,6 +150,51 @@ class GameClientTest {
 
         socket.serverSends(ServerMessage.Canvas(emptyList(), version = 3))
         assertTrue(!client.state.value.waitingForCanvas)
+    }
+
+    @Test
+    fun aDroppedConnectionRejoinsThenSendsWhatTheServerDidntGet() = runBlocking {
+        socket.serverSends(ServerMessage.RoomJoined("p1", drawing, token = "secret"))
+        client.sendStroke(listOf(Point(0.1f, 0.1f)), "#000000", 8f) // seq 1
+        client.sendStroke(listOf(Point(0.2f, 0.2f)), "#000000", 8f) // seq 2
+        val (first, second) = socket.sent.map { it as ClientMessage.Stroke }
+        socket.serverSends(ServerMessage.Stroke(first.part, version = 1, ack = 1)) // stroke 2 is lost with the connection
+
+        socket.close() // the connection drops
+        assertEquals(ClientMessage.RejoinRoom("012345", "p1", "secret"), socket.sent.last())
+        client.sendStroke(listOf(Point(0.3f, 0.3f)), "#000000", 8f) // drawn while getting back in: waits
+        assertEquals(ClientMessage.RejoinRoom("012345", "p1", "secret"), socket.sent.last())
+        assertEquals(3, client.state.value.strokes.size) // but it shows
+
+        socket.serverSends(ServerMessage.RoomJoined("p1", drawing, token = "secret", word = "barn"))
+        socket.serverSends(ServerMessage.Canvas(listOf(first.part), version = 1, ack = 1))
+        val resent = socket.sent.takeLastWhile { it !is ClientMessage.RejoinRoom }.map { it as ClientMessage.Stroke }
+        assertEquals(listOf(second, ClientMessage.Stroke(resent[1].part.copy(strokeId = 3), seq = 3)), resent)
+        assertEquals(3, client.state.value.strokes.size)
+    }
+
+    @Test
+    fun aFailedReconnectIsTriedAgainAfterAShortWaitNotTheWholeConnectTimeout() = runBlocking {
+        socket.serverSends(ServerMessage.RoomJoined("p1", drawing, token = "secret"))
+        socket.connect()
+        socket.connectsToFail = 1 // still no network on the first try
+        socket.close()
+
+        // The first try fails at once, so the second comes 1 s later (not after CONNECT_TIMEOUT_MS).
+        withTimeout(3_000) { while (socket.sent.isEmpty()) delay(50) }
+        assertEquals(ClientMessage.RejoinRoom("012345", "p1", "secret"), socket.sent.single())
+        assertEquals(3, socket.connectCalls)
+    }
+
+    @Test
+    fun aRejoinThatFindsNoSeatLeavesTheGameSayingTheServerCouldntBeReached() = runBlocking {
+        socket.serverSends(ServerMessage.RoomJoined("p1", drawing, token = "secret"))
+        socket.connect()
+        socket.close()
+        socket.serverSends(ServerMessage.ErrorMessage(ErrorCode.ROOM_NOT_FOUND, "Your seat in room 012345 is gone."))
+
+        assertNull(client.state.value.room)
+        assertEquals(GameError.NotConnected, client.state.value.error)
     }
 
     @Test

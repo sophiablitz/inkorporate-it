@@ -156,6 +156,12 @@ const val ROOM_CODE_LENGTH = 6
  */
 const val SECONDS_TO_START = 3
 
+/**
+ * How long a player whose connection dropped keeps their seat. Within this time the phone
+ * can come back with rejoin_room; after it, the server treats them as having left.
+ */
+const val RECONNECT_GRACE_SECONDS = 30
+
 /** How long the turn's results show before the next turn starts on its own. */
 const val TURN_RESULTS_SECONDS = 8
 

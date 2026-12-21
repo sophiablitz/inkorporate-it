@@ -38,12 +38,44 @@ class PlayerConnection(
     val id: String,
     val name: String,
     val avatar: Avatar = Avatar(),
-    private val sendToPhone: (ServerMessage) -> Unit = {},
+    sendToPhone: (ServerMessage) -> Unit = {},
+    /** This player's secret for rejoin_room. Only ever sent to them, in room_joined. */
+    val token: String = newPlayerId(),
 ) {
     var score: Int = 0
 
+    /** Where this player's messages go: their current connection, or nowhere while they're away. */
+    @Volatile
+    private var sendToPhone = sendToPhone
+
+    /**
+     * Which connection this player is on. It goes up each time they rejoin, so when an
+     * older connection's drop is noticed late, it can't send them away from the new one.
+     */
+    @Volatile
+    var link: Int = 0
+        private set
+
+    /** True while their connection is down and they can still come back (RECONNECT_GRACE_SECONDS). */
+    @Volatile
+    var isAway: Boolean = false
+        private set
+
     /** Queues [message] for this phone. Never waits. */
     fun send(message: ServerMessage) = sendToPhone(message)
+
+    /** Their connection dropped. Messages go nowhere until they rejoin; the rejoin catches them up. */
+    fun goAway() {
+        isAway = true
+        sendToPhone = {}
+    }
+
+    /** They're back on a new connection, which [send] queues messages for. Returns the new link. */
+    fun reconnect(send: (ServerMessage) -> Unit): Int {
+        sendToPhone = send
+        isAway = false
+        return ++link
+    }
 }
 
 /**

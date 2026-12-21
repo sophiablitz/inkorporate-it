@@ -24,6 +24,7 @@ import it.inkorporate.protocol.StrokePart
  */
 data class GameSession(
     val myPlayerId: String? = null,                // which player in room.players is this phone
+    val token: String? = null,                     // this player's secret for rejoin_room, from room_joined
     val room: Room? = null,                        // null until room_joined, and after leaving
     val word: String? = null,                      // what this phone may see: "barn", or "____" for guessers until turn_end
     val secondsLeft: Int = 0,                      // in whatever is counting down: getting ready, drawing or the results
@@ -48,7 +49,10 @@ data class GameSession(
 
     /** The new session after [message]. Pure: no sending, so it's easy to test. */
     fun apply(message: ServerMessage): GameSession = when (message) {
-        is ServerMessage.RoomJoined -> GameSession(myPlayerId = message.playerId, room = message.room)
+        is ServerMessage.RoomJoined -> when {
+            message.playerId == myPlayerId && message.room.code == room?.code -> rejoined(message)
+            else -> GameSession(myPlayerId = message.playerId, room = message.room, token = message.token)
+        }
 
         is ServerMessage.RoomUpdate -> when {
             message.room.phase == RoomPhase.LOBBY -> withEmptyCanvas().copy(
@@ -90,6 +94,19 @@ data class GameSession(
         is ServerMessage.GameEnd -> copy(room = message.room, word = null, secondsLeft = 0)
         is ServerMessage.RoomClosed -> GameSession(closedReason = message.reason)
         is ServerMessage.ErrorMessage -> copy(error = GameError.FromServer(message.code, message.message))
+    }
+
+    /**
+     * Back in the room after a dropped connection (rejoin_room). Still the same turn: keep
+     * everything, including the drawer's actions the server may not have, which GameClient
+     * sends again once the whole canvas (with the ack) arrives. A new turn while this phone
+     * was away: start it fresh. Either way the server sends the whole canvas next.
+     */
+    private fun rejoined(message: ServerMessage.RoomJoined): GameSession {
+        val now = message.room
+        val sameTurn = now.phase != RoomPhase.LOBBY && now.round == room?.round && now.drawerId == room.drawerId
+        val kept = if (sameTurn) this else withEmptyCanvas().copy(chat = emptyList(), turnScores = emptyMap())
+        return kept.copy(room = now, word = message.word, token = message.token ?: token)
     }
 
     /**

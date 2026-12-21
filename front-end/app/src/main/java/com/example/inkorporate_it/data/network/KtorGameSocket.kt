@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
+import java.util.concurrent.TimeUnit
 
 /**
  * The real [GameSocket]: a Ktor WebSocket to the server's /ws route.
@@ -45,6 +48,13 @@ class KtorGameSocket(
 ) : GameSocket {
 
     private val client = HttpClient(OkHttp) {
+        engine {
+            // Ping the server every PING_SECONDS. Without it, a dead connection (Wi-Fi gone,
+            // switching networks) looks open for a long time, and what the app sends in the
+            // meantime is lost. With it, no answer by the next ping ends the connection,
+            // so GameClient can reconnect and rejoin the room (rejoin_room).
+            config { pingInterval(PING_SECONDS, TimeUnit.SECONDS) }
+        }
         install(WebSockets)
     }
 
@@ -68,12 +78,15 @@ class KtorGameSocket(
     @Synchronized
     override fun connect() {
         if (connectionJob?.isActive == true) return // already open or opening
+        // Connecting from the moment connect() returns, not from when run() starts. So once
+        // status leaves Connecting, this try is over (Connected, or Disconnected: it failed),
+        // and a caller can wait for that rather than for a timeout (GameClient's rejoin).
+        _status.value = ConnectionStatus.Connecting
         connectionJob = scope.launch { run() }
     }
 
     /** Connects, then passes on everything the server sends until the connection ends. */
     private suspend fun run() {
-        _status.value = ConnectionStatus.Connecting
         reportedUnreadable = false
         try {
             client.webSocket(url) {
@@ -116,8 +129,16 @@ class KtorGameSocket(
 
     override suspend fun send(message: ClientMessage): Boolean {
         val current = session ?: return false
-        current.send(Frame.Text(encodeClient(message)))
-        return true
+        return try {
+            current.send(Frame.Text(encodeClient(message)))
+            true
+        } catch (e: Exception) {
+            // The connection closed between the check above and the send. That's a failed
+            // send (false), not a crash, unless it's the caller that was cancelled.
+            if (e is CancellationException && !currentCoroutineContext().isActive) throw e
+            Log.w(TAG, "Couldn't send ${message::class.simpleName}: the connection closed", e)
+            false
+        }
     }
 
     override fun close() {
@@ -126,5 +147,6 @@ class KtorGameSocket(
 
     private companion object {
         const val TAG = "KtorGameSocket"
+        const val PING_SECONDS = 10L
     }
 }

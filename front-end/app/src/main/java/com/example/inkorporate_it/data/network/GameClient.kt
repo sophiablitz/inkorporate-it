@@ -2,11 +2,15 @@ package com.example.inkorporate_it.data.network
 
 import it.inkorporate.protocol.Avatar
 import it.inkorporate.protocol.ClientMessage
+import it.inkorporate.protocol.ErrorCode
 import it.inkorporate.protocol.MAX_POINTS_PER_PART
 import it.inkorporate.protocol.Point
+import it.inkorporate.protocol.RECONNECT_GRACE_SECONDS
+import it.inkorporate.protocol.ServerMessage
 import it.inkorporate.protocol.StrokePart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,6 +61,13 @@ class GameClient(
     /** Everything the server has told this phone about the current game. */
     val state: StateFlow<GameSession> = _state.asStateFlow()
 
+    /**
+     * True from a dropped connection until the server has taken this phone back
+     * (rejoin_room answered with the whole canvas). Drawing actions wait meanwhile: a
+     * new connection isn't in the room until the rejoin, so the server would refuse them.
+     */
+    private val rejoining = MutableStateFlow(false)
+
     /** Whether the phone is connected right now. */
     val connection: StateFlow<ConnectionStatus> = socket.status
 
@@ -69,12 +80,14 @@ class GameClient(
                 // A canvas version this phone didn't expect: ask for the whole canvas.
                 // Launched, so listening doesn't wait on the send.
                 if (missedOne) scope.launch { send(ClientMessage.SyncCanvas) }
+                if (rejoining.value) onRejoinAnswer(message)
             }
         }
         scope.launch {
             // Don't replace an error the screen hasn't shown yet.
             socket.unreadable.collect { _state.update { it.copy(error = it.error ?: GameError.UnreadableMessage) } }
         }
+        scope.launch { watchConnection() }
     }
 
     // --- Room ---
@@ -163,6 +176,8 @@ class GameClient(
         // update may run its block more than once if a server message lands at the same
         // time, so the actions are worked out inside it, from the session it applies to.
         _state.update { session -> actionsFor(session).also { actions = it }.let(session::withMyActions) }
+        // Reconnecting: they stay on screen, and go out once the server has this phone back.
+        if (rejoining.value) return@withLock
         for (action in actions) {
             if (!send(action.toMessage())) return@withLock
         }
@@ -171,6 +186,84 @@ class GameClient(
     /** Forget the last error, once the screen has shown it. */
     fun clearError() {
         _state.update { it.copy(error = null) }
+    }
+
+    // --- A dropped connection ---
+
+    /**
+     * When the connection drops while this phone is in a room, get back in. The server keeps
+     * the seat for RECONNECT_GRACE_SECONDS (before protocol v2, a drop meant leaving the game,
+     * and the app then sent everything on a new connection the server didn't know: not_in_room).
+     */
+    private suspend fun watchConnection() {
+        var wasConnected = false
+        socket.status.collect { status ->
+            if (status == ConnectionStatus.Connected) wasConnected = true
+            if (status == ConnectionStatus.Disconnected && wasConnected) {
+                wasConnected = false
+                if (_state.value.room != null) rejoin()
+            }
+        }
+    }
+
+    /**
+     * Reconnects and sends rejoin_room, trying again with growing waits until the server
+     * answers. Then [onRejoinAnswer] takes over. If it never works, the game is over for
+     * this phone: it says it couldn't reach the server.
+     *
+     * It keeps trying for REJOIN_TRY_MS, twice the server's RECONNECT_GRACE_SECONDS: the
+     * server can notice a dropped connection up to about 30 s after the phone does (its
+     * ping, then its timeout, 15 s each), and its grace only counts from then. A seat that's
+     * gone ends this sooner: the server answers room_not_found.
+     */
+    private suspend fun rejoin() {
+        val session = _state.value
+        val code = session.room?.code ?: return
+        val me = session.myPlayerId ?: return
+        val token = session.token ?: return
+        rejoining.value = true
+        val giveUpAt = System.currentTimeMillis() + REJOIN_TRY_MS
+        var wait = 1_000L
+        while (rejoining.value && System.currentTimeMillis() < giveUpAt) {
+            socket.connect()
+            // This try ends as soon as it's Connected, or failed (no network fails at once).
+            val ended = withTimeoutOrNull(CONNECT_TIMEOUT_MS) { socket.status.first { it != ConnectionStatus.Connecting } }
+            if (ended == ConnectionStatus.Connected && socket.send(ClientMessage.RejoinRoom(code, me, token))) {
+                if (withTimeoutOrNull(CONNECT_TIMEOUT_MS) { rejoining.first { !it } } != null) return
+            }
+            delay(wait)
+            wait = (wait * 2).coerceAtMost(MAX_RECONNECT_WAIT_MS)
+        }
+        if (rejoining.value) giveUp()
+    }
+
+    /**
+     * A message while rejoining. The whole canvas comes last in the server's answer, so once
+     * it's here the phone is back: send the drawing actions the server didn't get (those
+     * above its ack; GameSession has already dropped the rest). Any seq the server has dealt
+     * with already is skipped, so sending one twice is harmless.
+     */
+    private fun onRejoinAnswer(message: ServerMessage) {
+        when {
+            message is ServerMessage.Canvas -> {
+                rejoining.value = false
+                scope.launch {
+                    drawing.withLock {
+                        for (action in _state.value.myActions) {
+                            if (!send(action.toMessage())) break
+                        }
+                    }
+                }
+            }
+            // The seat is gone: it ran out, or the server restarted (a deploy).
+            message is ServerMessage.ErrorMessage && message.code == ErrorCode.ROOM_NOT_FOUND -> giveUp()
+        }
+    }
+
+    /** Couldn't get back in: leave the game, and say the server couldn't be reached. */
+    private fun giveUp() {
+        rejoining.value = false
+        _state.value = GameSession(error = GameError.NotConnected)
     }
 
     // --- Sending ---
@@ -191,5 +284,7 @@ class GameClient(
 
     private companion object {
         const val CONNECT_TIMEOUT_MS = 5_000L
+        const val MAX_RECONNECT_WAIT_MS = 5_000L
+        const val REJOIN_TRY_MS = 2 * RECONNECT_GRACE_SECONDS * 1_000L
     }
 }

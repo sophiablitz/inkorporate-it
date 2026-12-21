@@ -85,6 +85,7 @@ class ProtocolMessagesTest {
         val messages = listOf(
             ClientMessage.CreateRoom("Jorge", Avatar()),
             ClientMessage.JoinRoom("012345", "Jerry", Avatar(inkColor = "#E5484D")),
+            ClientMessage.RejoinRoom("012345", "p1", "secret"),
             ClientMessage.LeaveRoom,
             ClientMessage.CloseRoom,
             ClientMessage.StartGame,
@@ -104,6 +105,7 @@ class ProtocolMessagesTest {
     fun `every server message survives encoding and decoding`() {
         val messages = listOf(
             ServerMessage.RoomJoined("p1", room),
+            ServerMessage.RoomJoined("p1", room, token = "secret", word = "____"),
             ServerMessage.RoomUpdate(room),
             ServerMessage.TurnStart(room, "____"),
             ServerMessage.TimeLeft(12),
